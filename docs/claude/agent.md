@@ -9,7 +9,7 @@
 | Usage | Modèle |
 | --- | --- |
 | Conversation, outils, composition du menu | `claude-sonnet-5-5` |
-| Tâches simples (phrase d'achats en lignes structurées) | `claude-haiku-4-5-20251001`, à tester |
+| Tâches simples (phrase d'achats en lignes structurées) | `claude-haiku-5-5`, à tester |
 | Menu de la semaine si la qualité l'exige après tests | `claude-opus-5-5` |
 
 Le modèle est choisi par **une constante par type de tâche** dans `src/lib/agent/client.ts`. Vérifier les identifiants et les tarifs sur la documentation officielle d'Anthropic au moment de l'implémentation.

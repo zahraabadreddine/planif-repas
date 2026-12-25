@@ -164,7 +164,6 @@ Ne pas implémenter sans demande explicite. Le code peut être préparé pour ce
 
 | Reporté après le MVP | Prévu dans |
 | --- | --- |
-| Messages vocaux et transcription (EF-23) | Interface `SpeechToTextProvider` |
 | Anglais et arabe (EF-27) | i18next, affichage de droite à gauche |
 | Application installable et notifications (EF-27) | PWA, Web Push |
 | Emails (vérification, mot de passe oublié) | Interface `EmailSender` |
@@ -176,6 +175,15 @@ Ne pas implémenter sans demande explicite. Le code peut être préparé pour ce
 | Brouillons de recettes rédigés par l'IA | Route admin dédiée, recettes `source = ai` à valider |
 | Recherche de magasins élargie | Google Places ou OpenStreetMap derrière `StoreLocator` |
 | Bot WhatsApp, applications mobiles | Après le pilote |
+
+### Ajouts décidés après le cahier des charges (décembre 2026)
+
+Ces fonctions sont développées et gardées dans le projet, même si elles dépassent EF-01 à EF-21 et EF-28. Elles restent soumises aux règles de la section 3.
+
+| Ajout | Contenu |
+| --- | --- |
+| Message vocal dans le chat (EF-23, avancé) | Bouton micro : le serveur transcrit l'audio avec Whisper (Groq, `src/lib/agent/vocal.ts`), la famille relit le texte avant de l'envoyer à Umi. L'audio n'est jamais enregistré. Français seulement. |
+| Delivery | Livraison de courses : points de livraison, stock de livraison, chauffeurs, commandes (modèles `DeliveryPoint`, `DeliveryStock`, `Driver`, `DeliveryOrder`, `DeliveryOrderItem`), pages `delivery`, `chauffeur` et `admin/chauffeurs`, `admin/commandes`, carte Leaflet et itinéraire OSRM. |
 
 ---
 

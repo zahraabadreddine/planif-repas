@@ -109,7 +109,6 @@ planif-repas/
       erreurs.ts                format d'erreur commun
       format.ts                 formats d'affichage (FCFA, liens WhatsApp et Maps, cx)
       types.ts                  types de l'interface
-      donnees-simulees.ts       données factices de l'interface, à remplacer par les appels API
     components/                 composants réutilisables (barre-navigation, bouton-urgence,
                                 carte-repas, main-levee, titre-page, grain, icones, logo, umi…)
       illustrations/            dessins SVG (aliments, assiette, personnages)
