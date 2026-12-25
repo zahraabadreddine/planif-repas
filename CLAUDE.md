@@ -50,7 +50,7 @@ Utilisateurs : le parent (utilisatrice principale), la personne qui fait les cou
 
 ## 2. Périmètre du MVP
 
-Le MVP couvre les exigences fonctionnelles **EF-01 à EF-21 et EF-28** : compte, foyer, notes de départ, chat, menu de la semaine, liste de courses en unités du marché et FCFA, partage WhatsApp, où acheter, stock et péremption, vider le frigo, mode urgence, retours après repas, préférences apprises, catalogue, administration. EF-22 à EF-27 sont reportées (section 19).
+Le MVP couvre les exigences fonctionnelles **EF-01 à EF-21 et EF-28** : compte, foyer, notes de départ, chat, menu de la semaine, liste de courses en unités du marché et FCFA, partage WhatsApp, où acheter, stock et péremption, vider le frigo, mode urgence, retours après repas, préférences apprises, catalogue, administration. EF-22 à EF-27 sont reportées (section 19), sauf le message vocal (EF-23). Deux ajouts décidés en décembre 2026 sont gardés : le message vocal et le Delivery (livraison des courses), détaillés en section 19.
 
 Exigences non fonctionnelles à garder en tête sur chaque carte : aucun allergène dans un repas proposé (ENF-01), aucun calcul par l'IA (ENF-02), application utilisable sans l'API Claude (ENF-03), mobile d'abord à 360 px (ENF-07), bouton urgence sur tous les écrans de la famille (ENF-09), boutons d'au moins 44 px (ENF-10), français sans avis médical (ENF-22).
 
