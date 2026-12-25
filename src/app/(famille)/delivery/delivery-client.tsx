@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { PageHeader } from "@/components/titre-page";
 import { HandNote } from "@/components/main-levee";
-import { TruckIcon, PackageIcon, PinIcon, CheckIcon, BoltIcon } from "@/components/icones";
+import { TruckIcon, PackageIcon, PinIcon, BoltIcon } from "@/components/icones";
 import { fcfa, cx } from "@/lib/format";
 import { haversine } from "@/lib/magasins/distance";
 
