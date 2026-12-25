@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 // sans aucune clé, le simulateur répond.
 
 export const MODELECONVERSATION = "claude-sonnet-5-5";
-export const MODELESIMPLE = "claude-haiku-4-5-20251001";
+export const MODELESIMPLE = "claude-haiku-5-5";
 export const MODELEMENU = "claude-opus-5-5";
 
 export const MAXTOURSOUTILS = 8;
