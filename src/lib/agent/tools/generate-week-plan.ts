@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/db";
 import { z } from "zod";
 import type { SessionVerifiee } from "@/lib/auth/garde";
+import { enregistrerPetitDejeuner, lirePetitDejeuner } from "@/lib/foyer/petit-dejeuner";
+import { CHOIXPETITDEJEUNER } from "@/lib/validation/petit-dejeuner";
 import { genererMenu } from "@/lib/planificateur/generation";
 import { creerProposition } from "@/lib/agent/proposals";
 import type { ContexteOutil, OutilAgent } from "./types";
@@ -12,6 +14,12 @@ const schema = z
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional()
       .describe("Date ISO du lundi de la semaine (défaut : lundi prochain)"),
+    petitDejeuner: z
+      .enum(CHOIXPETITDEJEUNER)
+      .optional()
+      .describe(
+        "Réponse de la famille sur le petit déjeuner. Seulement si elle l'a dite elle-même ; ne la devine jamais.",
+      ),
   })
   .strict();
 
@@ -27,6 +35,19 @@ function lundiProchain(): string {
 }
 
 async function executer(session: SessionVerifiee, input: Input, contexte: ContexteOutil) {
+  // Le code exige la réponse de la famille : l'IA ne peut pas l'oublier
+  if (input.petitDejeuner) {
+    await enregistrerPetitDejeuner(session, input.petitDejeuner, "agent");
+  } else if (!(await lirePetitDejeuner(session))) {
+    return {
+      menuCree: false,
+      questionAPoser:
+        "Vous prenez un petit déjeuner ? Plutôt sucré, salé, les deux, ou pas de petit déjeuner ?",
+      message:
+        "Aucun menu créé : pose d'abord cette question, puis rappelle generateWeekPlan avec petitDejeuner.",
+    };
+  }
+
   const weekStartStr = input.weekStart ?? lundiProchain();
   const weekStart = new Date(weekStartStr + "T00:00:00Z");
 
@@ -63,8 +84,9 @@ async function executer(session: SessionVerifiee, input: Input, contexte: Contex
     menuId: menu.id,
     coutEstimeFcfa: menu.estimatedCostFcfa,
     nombreRepas: menu.meals.length,
+    note: menu.generationNotes,
     message:
-      "Menu proposé : la famille voit le détail sur la carte de proposition. Ne recopie pas les repas ; dis en une phrase que le menu est prêt et qu'il faut le confirmer pour obtenir la liste de courses.",
+      "Menu proposé : la famille voit le détail sur la carte de proposition. Ne recopie pas les repas ; dis en une phrase que le menu est prêt et qu'il faut le confirmer pour obtenir la liste de courses. Si note est remplie, explique-la simplement.",
   };
 }
 

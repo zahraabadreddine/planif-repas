@@ -70,7 +70,7 @@ export function echangerRepas(
     refuser("La date doit rester dans la semaine du menu.");
   }
   if (slot === "breakfast")
-    refuser("Le menu ne prévoit pas de petit-déjeuner : choisis le midi ou le soir.");
+    refuser("Un repas ne se déplace pas au petit-déjeuner : choisis le midi ou le soir.");
   if (deplace.leftoverFromId) {
     refuser("Ce repas est le reste du dîner de la veille : déplace plutôt ce dîner.");
   }

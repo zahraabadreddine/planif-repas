@@ -2,7 +2,7 @@
 // Ils suivent le modèle du cahier des charges (Recipe, PlannedMeal, StockItem…)
 // pour que le branchement au backend soit simple plus tard.
 
-export type MealSlot = "lunch" | "dinner";
+export type MealSlot = "breakfast" | "lunch" | "dinner";
 
 /** Couleurs utilisées par l'illustration d'assiette */
 export type PlateColors = {

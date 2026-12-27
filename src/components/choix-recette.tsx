@@ -6,7 +6,11 @@ import { CloseIcon, ClockIcon } from "./icones";
 import { cx, fcfa } from "@/lib/format";
 import type { MealSlot, Recipe } from "@/lib/types";
 
-const SLOTLABEL: Record<MealSlot, string> = { lunch: "midi", dinner: "ce soir" };
+const SLOTLABEL: Record<MealSlot, string> = {
+  breakfast: "ce matin",
+  lunch: "midi",
+  dinner: "ce soir",
+};
 
 type Props = {
   slot: MealSlot;

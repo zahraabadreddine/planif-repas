@@ -72,7 +72,8 @@ async function executer(session: SessionVerifiee, input: Input, contexte: Contex
     return { erreur: "Recette introuvable ou non validée." };
   }
   const role = roleACote(recette.tags);
-  if (role) {
+  // Des crêpes peuvent faire un petit déjeuner, pas un dîner : le code revérifie à la confirmation
+  if (role && repas.slot !== "breakfast") {
     return {
       erreur: `« ${recette.title} » ne fait pas un repas (${role}) : propose-le à côté du plat avec proposerACote.`,
     };
