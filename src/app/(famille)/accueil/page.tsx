@@ -15,7 +15,7 @@ import { SauceBowl } from "@/components/illustrations/assiette";
 import { fcfa } from "@/lib/format";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth/config";
-import { exigerSession } from "@/lib/auth/garde";
+import { sessionDeLaPage } from "../foyer/commun";
 import { nombreDeNotes } from "@/lib/foyer/notes";
 import { rafraichirPeremption } from "@/lib/stock/peremption";
 import { estACote, estPlatDeFete } from "@/lib/planificateur/accompagnement";
@@ -24,8 +24,8 @@ import { listeDuMenuActif } from "@/lib/courses/generation";
 import { BoutonCuisine } from "@/app/(famille)/menu/bouton-cuisine";
 
 export default async function HomePage() {
-  // Sans foyer décrit, on invite le parent à le faire (EF-03). La garde de session est dans le layout.
-  const session = await exigerSession().catch(() => null);
+  // Sans foyer décrit, on invite le parent à le faire (EF-03).
+  const session = await sessionDeLaPage();
   const sansFoyer = !session?.householdId;
   // Foyer décrit mais aucun plat noté : on invite à noter les plats (EF-04).
   // Une personne en lecture seule ne peut pas noter : pas d'invitation pour elle.

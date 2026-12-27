@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { signOut } from "next-auth/react";
+import { signIn, signOut } from "next-auth/react";
 import { BoutonEnvoi, ChampFormulaire, MessageErreur } from "@/components/champ-formulaire";
 import type { CorpsErreur } from "@/lib/erreurs";
 import { changementMotDePasseSchema, type ChangementMotDePasse } from "@/lib/validation/compte";
@@ -53,6 +53,18 @@ export function MonCompte() {
       return;
     }
 
+    // Les autres appareils sont déconnectés ; celui-ci se reconnecte avec le nouveau mot de passe
+    const { email } = (await reponse.json()) as { email: string };
+    const connexion = await signIn("credentials", {
+      email,
+      password: donnees.newPassword,
+      redirect: false,
+    }).catch(() => null);
+    if (!connexion || connexion.error) {
+      await signOut({ callbackUrl: "/connexion" });
+      return;
+    }
+
     reset();
     setOuvert(false);
     setSucces(true);
@@ -70,7 +82,7 @@ export function MonCompte() {
 
       {succes && (
         <p role="status" className="mt-3 text-sm font-bold text-palme">
-          Ton mot de passe a bien été changé.
+          Ton mot de passe a bien été changé. Tes autres appareils sont déconnectés.
         </p>
       )}
 

@@ -8,16 +8,21 @@ const { auth, findUnique } = vi.hoisted(() => ({
 vi.mock("@/lib/auth/config", () => ({ auth }));
 vi.mock("@/lib/db", () => ({ prisma: { user: { findUnique } } }));
 
+import { empreinteDuMotDePasse } from "@/lib/auth/empreinte";
 import {
   accesAuFoyer,
   exigerAdmin,
   exigerEcriture,
   exigerProprietaire,
   exigerSession,
+  sessionOuNull,
 } from "@/lib/auth/garde";
 
+const HACHAGE = "hachage-actuel";
+let empreinte = "";
+
 function connecter(id: string) {
-  auth.mockResolvedValue({ user: { id } });
+  auth.mockResolvedValue({ user: { id, empreinte } });
 }
 
 /** Compte lu en base : foyer, droit enregistré et propriétaire du foyer. */
@@ -30,13 +35,16 @@ function ligne(
   return {
     id,
     role: "user",
+    passwordHash: HACHAGE,
     householdId,
     householdAccess,
     household: householdId ? { ownerId: proprietaire } : null,
   };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.stubEnv("AUTHSECRET", "secret-de-test");
+  empreinte = await empreinteDuMotDePasse(HACHAGE);
   auth.mockReset();
   findUnique.mockReset();
 });
@@ -54,8 +62,28 @@ describe("exigerSession", () => {
     await expect(exigerSession()).rejects.toMatchObject({ code: "NONCONNECTE", status: 401 });
   });
 
+  it("refuse une session ouverte avant le changement de mot de passe (401)", async () => {
+    connecter("u1");
+    findUnique.mockResolvedValue({ ...ligne("u1", "f1", null, "u1"), passwordHash: "nouveau" });
+    await expect(exigerSession()).rejects.toMatchObject({ code: "NONCONNECTE", status: 401 });
+    // Côté page : null, pour revenir à la connexion au lieu d'une erreur
+    await expect(sessionOuNull()).resolves.toBeNull();
+  });
+
+  it("refuse une ancienne session sans empreinte (401)", async () => {
+    auth.mockResolvedValue({ user: { id: "u1" } });
+    findUnique.mockResolvedValue(ligne("u1", "f1", null, "u1"));
+    await expect(exigerSession()).rejects.toMatchObject({ code: "NONCONNECTE" });
+  });
+
+  it("ne cache pas une panne de la base derrière une déconnexion", async () => {
+    connecter("u1");
+    findUnique.mockRejectedValue(new Error("base injoignable"));
+    await expect(sessionOuNull()).rejects.toThrow("base injoignable");
+  });
+
   it("renvoie le rôle, le foyer et le droit lus en base, pas ceux du jeton", async () => {
-    auth.mockResolvedValue({ user: { id: "u1", role: "admin" } });
+    auth.mockResolvedValue({ user: { id: "u1", role: "admin", empreinte } });
     findUnique.mockResolvedValue(ligne("u1", "f1", null, "u1"));
     await expect(exigerSession()).resolves.toEqual({
       userId: "u1",
@@ -133,13 +161,16 @@ describe("exigerAdmin", () => {
 
   it("refuse un compte non admin (403)", async () => {
     connecter("u1");
-    findUnique.mockResolvedValue({ id: "u1", role: "user", householdId: "f1" });
+    findUnique.mockResolvedValue({ ...ligne("u1", "f1", null, "u1") });
     await expect(exigerAdmin()).rejects.toMatchObject({ code: "INTERDIT", status: 403 });
   });
 
   it("accepte un compte admin", async () => {
     connecter("a1");
-    findUnique.mockResolvedValue({ id: "a1", role: "admin", householdId: null });
+    findUnique.mockResolvedValue({
+      ...ligne("a1", null, null, "a1"),
+      role: "admin",
+    });
     await expect(exigerAdmin()).resolves.toMatchObject({ userId: "a1", role: "admin" });
   });
 });

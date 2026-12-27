@@ -1,4 +1,4 @@
-// Limite des tentatives de connexion, en mémoire (pas de nouvelle dépendance).
+// Limite des tentatives de connexion et des vocaux, en mémoire (pas de nouvelle dépendance).
 // Limites connues : le compteur repart de zéro au redémarrage du serveur
 // et ne vaut que pour une seule instance. Suffisant pour le MVP.
 
@@ -21,17 +21,21 @@ export function creerLimiteur(max = TENTATIVESMAX, fenetreMs = FENETREMS) {
     return compteur;
   }
 
+  function noter(cle: string, maintenant = Date.now()): void {
+    const compteur = compteurActif(cle, maintenant);
+    if (compteur) compteur.echecs += 1;
+    else compteurs.set(cle, { echecs: 1, debut: maintenant });
+  }
+
   return {
     /** Vrai si la clé a épuisé ses tentatives dans la fenêtre en cours. */
     estBloque(cle: string, maintenant = Date.now()): boolean {
       return (compteurActif(cle, maintenant)?.echecs ?? 0) >= max;
     },
+    /** Compte une utilisation (un vocal envoyé). */
+    noter,
     /** Enregistre un échec de connexion. */
-    noterEchec(cle: string, maintenant = Date.now()): void {
-      const compteur = compteurActif(cle, maintenant);
-      if (compteur) compteur.echecs += 1;
-      else compteurs.set(cle, { echecs: 1, debut: maintenant });
-    },
+    noterEchec: noter,
     /** Une connexion réussie remet le compteur à zéro. */
     reinitialiser(cle: string): void {
       compteurs.delete(cle);

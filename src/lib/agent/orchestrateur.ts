@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { ZodError } from "zod";
 import type { SessionVerifiee } from "@/lib/auth/garde";
 import { prisma } from "@/lib/db";
 import { ErreurApi } from "@/lib/erreurs";
@@ -537,6 +538,16 @@ export function argumentsAvecSurnoms(input: unknown, table: TableSurnoms): unkno
 }
 
 /**
+ * Ce que l'IA lit quand un outil échoue : nos messages en français, ou les arguments à corriger.
+ * Une erreur de la base ou du code reste sur le serveur : elle peut contenir des données (règle 7).
+ */
+function messageErreurOutil(nom: string, err: unknown): string {
+  if (err instanceof ErreurApi || err instanceof ZodError) return err.message;
+  console.error(`Échec de l'outil ${nom}`, err instanceof Error ? err.name : "erreur inconnue");
+  return "Cet outil ne répond pas pour le moment. Dis-le simplement à la famille.";
+}
+
+/**
  * Exécute un outil demandé par l'IA, quel que soit le fournisseur : arguments remis en surnoms puis
  * vérifiés par zod, résultat ou erreur anonymisé avant de repartir vers l'IA (règles 1 et 7).
  */
@@ -568,7 +579,7 @@ export async function executerOutil(
     const resultat = await outil.executer(session, input, { conversationId, afficher });
     return { contenu: remplacerSurnoms(JSON.stringify(resultat), table), erreur: false };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Erreur interne de l'outil";
+    const message = messageErreurOutil(appel.nom, err);
     return { contenu: remplacerSurnoms(JSON.stringify({ erreur: message }), table), erreur: true };
   }
 }

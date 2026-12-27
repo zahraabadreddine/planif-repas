@@ -95,6 +95,8 @@ Un outil renvoie toujours des données structurées et courtes. En cas d'échec,
 
 - 8 tours d'outils au maximum par message.
 - Quota de messages par foyer et par jour (`AIDAILYQUOTA`).
+- 50 vocaux par foyer et par 24 h (compteur en mémoire, `VOCAUXPARJOUR`).
+- Une erreur technique d'un outil (base, code) n'est jamais envoyée à l'IA : elle reçoit un message neutre.
 - Mise en cache du prompt système et de la liste des outils.
 - Jetons consommés enregistrés dans `Message`.
 - En cas d'erreur de l'API (limite de débit, panne) : un nouvel essai, puis message clair à l'utilisatrice. Le reste de l'application continue de fonctionner.

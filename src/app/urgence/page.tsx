@@ -1,4 +1,5 @@
-import { exigerSession } from "@/lib/auth/garde";
+import { redirect } from "next/navigation";
+import { sessionOuNull } from "@/lib/auth/garde";
 import { listerMembres } from "@/lib/foyer/membres";
 import { restrictionsDuFoyer } from "@/lib/planificateur/filtres";
 import { suggestionsUrgence } from "@/lib/urgence/suggestion";
@@ -9,7 +10,8 @@ import UrgenceInteractif, { type OptionUrgenceClient } from "./urgence-interacti
 const MAXMINUTES = 30;
 
 export default async function UrgencePage() {
-  const session = await exigerSession();
+  const session = await sessionOuNull();
+  if (!session) redirect("/connexion");
   const membres = await listerMembres(session);
   const restrictions = restrictionsDuFoyer(membres);
 

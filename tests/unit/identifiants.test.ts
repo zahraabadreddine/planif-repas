@@ -19,10 +19,11 @@ const utilisatrice = {
   email: "aminata@exemple.ci",
   fullName: "Aminata Koné",
   role: "user",
-  passwordHash: "empreinte",
+  passwordHash: "hachage-en-base",
 };
 
 beforeEach(() => {
+  vi.stubEnv("AUTHSECRET", "secret-de-test");
   findUnique.mockReset();
   verifierMotDePasse.mockReset();
   limiteConnexion.reinitialiser(utilisatrice.email);
@@ -59,7 +60,9 @@ describe("verifierIdentifiants", () => {
       email: utilisatrice.email,
       name: "Aminata Koné",
       role: "user",
+      empreinte: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
+    expect(JSON.stringify(resultat)).not.toContain(utilisatrice.passwordHash);
   });
 
   it("bloque l'email après trop d'échecs", async () => {
