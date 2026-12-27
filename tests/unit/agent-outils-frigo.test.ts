@@ -73,8 +73,30 @@ beforeEach(() => {
 describe("findRecipesFromStock : rien à acheter", () => {
   it("utilise la même logique que la page Vider le frigo, pour le nombre de personnes donné", async () => {
     mocks.suggererRecettes.mockResolvedValue([
-      { id: "r1", title: "Pain omelette", prepMinutes: 5, cookMinutes: 5, utiliseUseSoon: true },
-      { id: "r2", title: "Long plat", prepMinutes: 30, cookMinutes: 60, utiliseUseSoon: false },
+      {
+        id: "r0",
+        title: "Taboulé",
+        prepMinutes: 5,
+        cookMinutes: 0,
+        utiliseUseSoon: true,
+        tags: ["entrée"],
+      },
+      {
+        id: "r1",
+        title: "Pain omelette",
+        prepMinutes: 5,
+        cookMinutes: 5,
+        utiliseUseSoon: true,
+        tags: [],
+      },
+      {
+        id: "r2",
+        title: "Long plat",
+        prepMinutes: 30,
+        cookMinutes: 60,
+        utiliseUseSoon: false,
+        tags: [],
+      },
     ]);
     const resultat = await findRecipesFromStock.executer(
       SESSION,
@@ -82,9 +104,23 @@ describe("findRecipesFromStock : rien à acheter", () => {
       { conversationId: "c1" },
     );
     expect(mocks.suggererRecettes).toHaveBeenCalledWith(SESSION, 2);
-    expect(resultat.total).toBe(1);
+    expect(resultat.total).toBe(2);
+    // Le plat complet d'abord ; l'entrée est signalée, jamais présentée comme un repas
     expect(resultat.recettes).toEqual([
-      { id: "r1", titre: "Pain omelette", minutes: 10, utiliseUnAlimentAUtiliserVite: true },
+      {
+        id: "r1",
+        titre: "Pain omelette",
+        minutes: 10,
+        utiliseUnAlimentAUtiliserVite: true,
+        repasComplet: true,
+      },
+      {
+        id: "r0",
+        titre: "Taboulé",
+        minutes: 5,
+        utiliseUnAlimentAUtiliserVite: true,
+        repasComplet: false,
+      },
     ]);
   });
 

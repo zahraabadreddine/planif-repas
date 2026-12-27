@@ -4,6 +4,7 @@ import { ErreurApi } from "@/lib/erreurs";
 import { chargerRecettes } from "@/lib/catalogue/recettes";
 import { genererListe, type ListeEnregistree } from "@/lib/courses/generation";
 import { listerMembres } from "@/lib/foyer/membres";
+import { COURSEACOTE, creneauxSeul, estACote, estPlatDeFete, roleACote } from "./accompagnement";
 import {
   cuisineEnDouble,
   type Candidat,
@@ -166,6 +167,20 @@ export function repasDeLaSemaine<T extends { course?: string | null; slot?: stri
 }
 
 const PLATDEFETE = "Un plat du repas de fête se change avec Umi, dans le menu de fête.";
+const PLATACOTE = "Ce plat est à côté du repas : retire-le, puis choisis-en un autre.";
+const messageCourse = (repas: { course?: string | null }) =>
+  estACote(repas) ? PLATACOTE : PLATDEFETE;
+
+/** Coût des plats gardés à côté : ils comptent dans le budget de la semaine. */
+function coutACote(
+  repas: { recipeId: string; servings: number; course?: string | null }[],
+  candidates: RecetteAVerifier[],
+): number {
+  const couts = new Map(candidates.map((c) => [c.id, c.coutParPortionFcfa]));
+  return repas
+    .filter(estACote)
+    .reduce((total, r) => total + (couts.get(r.recipeId) ?? 0) * r.servings, 0);
+}
 const PETITDEJEUNER = "Le petit déjeuner d'urgence ne se modifie pas : relance le mode urgence.";
 
 export async function remplacerRepas(
@@ -186,7 +201,7 @@ export async function remplacerRepas(
   if (cible.status && cible.status !== "planned") {
     throw new ErreurApi("REPASINCOMPATIBLE", "Un repas déjà cuisiné ne peut plus être remplacé.");
   }
-  if (cible.course) throw new ErreurApi("REPASINCOMPATIBLE", PLATDEFETE);
+  if (cible.course) throw new ErreurApi("REPASINCOMPATIBLE", messageCourse(cible));
   if (cible.slot === "breakfast") throw new ErreurApi("REPASINCOMPATIBLE", PETITDEJEUNER);
 
   const [catalogue, membres, contexte] = await Promise.all([
@@ -196,6 +211,13 @@ export async function remplacerRepas(
   ]);
   const nouvelle = catalogue.find((r) => r.id === recetteId);
   if (!nouvelle) throw new ErreurApi("INTROUVABLE");
+  const role = roleACote(nouvelle.tags);
+  if (role) {
+    throw new ErreurApi(
+      "REPASINCOMPATIBLE",
+      `« ${nouvelle.title} » ne fait pas un repas (${role}) : ajoute-le plutôt à côté du plat.`,
+    );
+  }
 
   const restrictions = restrictionsDuFoyer(membres);
   if (
@@ -206,7 +228,9 @@ export async function remplacerRepas(
   }
 
   const maintenant = new Date();
-  const candidates = catalogue.map((r) => versCandidate(r, maintenant));
+  const auMenu = new Set(plan.meals.map((m) => m.recipeId));
+  const candidates = catalogue.map((r) => versCandidate(r, maintenant, auMenu.has(r.id)));
+  const aCoteFcfa = coutACote(plan.meals, candidates);
   const repas = ordonner(repasDeLaSemaine(plan.meals));
   const personnes = Math.max(1, membres.length);
   const candidate = candidates.find((c) => c.id === recetteId);
@@ -216,7 +240,7 @@ export async function remplacerRepas(
   const parametres: ParametresComposition = {
     personnes,
     weekStart: plan.weekStart,
-    budgetFcfa: contexte.budgetFcfa,
+    budgetFcfa: contexte.budgetFcfa - aCoteFcfa,
   };
   const menu = versMenuCompose(
     repas,
@@ -247,7 +271,7 @@ export async function remplacerRepas(
     ),
     prisma.mealPlan.update({
       where: { id: plan.id },
-      data: { estimatedCostFcfa: menu.totalFcfa },
+      data: { estimatedCostFcfa: menu.totalFcfa + aCoteFcfa },
     }),
   ]);
 
@@ -270,8 +294,20 @@ type PlanAModifier = {
   id: string;
   weekStart: Date;
   status: "draft" | "active" | "archived";
+  // Repas ordinaires de midi et du soir, les seuls qui se réorganisent
   meals: RepasPlan[];
+  // Plats gardés à côté : ils ne bougent pas, mais comptent dans le budget
+  aCote: RepasPlan[];
 };
+
+/** Un menu de la base, prêt à être réorganisé. */
+function versPlanAModifier<
+  T extends Omit<PlanAModifier, "meals" | "aCote"> & {
+    meals: (RepasPlan & { course?: string | null })[];
+  },
+>(menu: T): PlanAModifier {
+  return { ...menu, meals: repasDeLaSemaine(menu.meals), aCote: menu.meals.filter(estACote) };
+}
 
 const jourDuMenu = (plan: PlanAModifier, date: Date) =>
   Math.round((date.getTime() - plan.weekStart.getTime()) / MSPARJOUR);
@@ -302,14 +338,18 @@ async function chargerPourModifier(session: SessionVerifiee, plan: PlanAModifier
     chargerContexte(householdId, plan.weekStart),
   ]);
   const maintenant = new Date();
+  const auMenu = new Set(plan.meals.map((m) => m.recipeId));
+  const candidates = catalogue.map((r) => versCandidate(r, maintenant, auMenu.has(r.id)));
+  const aCoteFcfa = coutACote(plan.aCote, candidates);
   const parametres: ParametresComposition = {
     personnes: Math.max(1, membres.length),
     weekStart: plan.weekStart,
-    budgetFcfa: contexte.budgetFcfa,
+    budgetFcfa: contexte.budgetFcfa - aCoteFcfa,
   };
   return {
     catalogue,
-    candidates: catalogue.map((r) => versCandidate(r, maintenant)),
+    candidates,
+    aCoteFcfa,
     restrictions: restrictionsDuFoyer(membres),
     equipement: contexte.equipement,
     parametres,
@@ -325,15 +365,15 @@ function erreurDeVerification(problemes: Probleme[]): ErreurApi {
   return new ErreurApi("REPASINCOMPATIBLE", probleme.message);
 }
 
-/** Revérifie toute la semaine ; renvoie le menu vérifié ou lève une erreur claire. */
-function verifierSemaine(places: RepasPlace[], verif: Verification): MenuCompose {
+/** Revérifie toute la semaine ; renvoie son coût (plats à côté compris) ou lève une erreur claire. */
+function verifierSemaine(places: RepasPlace[], verif: Verification): { totalFcfa: number } {
   const couts = new Map(verif.candidates.map((c) => [c.id, c.coutParPortionFcfa]));
   const menu = versMenuVerifiable(places, (id) => couts.get(id) ?? 0);
   const problemes = verifierMenu(menu, verif.candidates, verif.restrictions, verif.parametres, {
     portionsLibres: true,
   });
   if (problemes.length > 0) throw erreurDeVerification(problemes);
-  return menu;
+  return { totalFcfa: menu.totalFcfa + verif.aCoteFcfa };
 }
 
 /** Enregistre la nouvelle semaine en une transaction : seuls les repas changés sont écrits. */
@@ -404,14 +444,13 @@ async function chargerRepas(session: SessionVerifiee, repasId: string) {
     include: { mealPlan: { include: { meals: true } } },
   });
   if (!cible) throw new ErreurApi("INTROUVABLE");
-  if (cible.course) throw new ErreurApi("REPASINCOMPATIBLE", PLATDEFETE);
+  if (cible.course) throw new ErreurApi("REPASINCOMPATIBLE", messageCourse(cible));
   if (cible.slot === "breakfast") throw new ErreurApi("REPASINCOMPATIBLE", PETITDEJEUNER);
-  const { meals, ...menu } = cible.mealPlan;
   return {
     cible,
-    plan: { ...menu, meals: repasDeLaSemaine(meals) } as PlanAModifier,
+    plan: versPlanAModifier(cible.mealPlan),
     // Créneaux de fête, que les repas ordinaires ne peuvent pas occuper
-    fete: meals.filter((m) => m.course),
+    fete: cible.mealPlan.meals.filter(estPlatDeFete),
   };
 }
 
@@ -480,22 +519,27 @@ export async function reorganiserUrgence(
   const actif = await menuActif(exigerFoyer(session));
   // Date du jour à Abidjan : les dates de repas sont des dates sans heure (minuit UTC)
   const aujourdhui = dateSansHeure(dateDuJour()).getTime();
-  if (actif.meals.some((m) => m.course && m.slot === "dinner" && m.date.getTime() === aujourdhui)) {
+  if (
+    actif.meals.some(
+      (m) => estPlatDeFete(m) && m.slot === "dinner" && m.date.getTime() === aujourdhui,
+    )
+  ) {
     throw new ErreurApi(
       "DONNEESINVALIDES",
       "Ce soir, c'est le repas de fête : il n'est pas remplacé.",
     );
   }
   const ceSoir = actif.meals.find(
-    (m) => m.slot === "dinner" && m.status === "planned" && m.date.getTime() === aujourdhui,
+    (m) =>
+      !m.course && m.slot === "dinner" && m.status === "planned" && m.date.getTime() === aujourdhui,
   );
   if (!ceSoir) throw new ErreurApi("DONNEESINVALIDES", "Aucun dîner prévu ce soir à remplacer.");
   const ancienneRecette = ceSoir.recipe.title;
 
-  const plan: PlanAModifier = { ...actif, meals: repasDeLaSemaine(actif.meals) };
+  const plan = versPlanAModifier(actif);
   // Une fête plus tard dans la semaine : les dîners (et les restes qui les suivent le midi) ne
   // glissent pas, pour ne jamais tomber sur elle ; seul ce soir est remplacé
-  const feteApres = actif.meals.some((m) => m.course && m.date.getTime() > aujourdhui);
+  const feteApres = actif.meals.some((m) => estPlatDeFete(m) && m.date.getTime() > aujourdhui);
   const verif = await chargerPourModifier(session, plan);
   verifierPlatRapide(verif, recetteRapideId, "dinner");
 
@@ -565,7 +609,7 @@ function verifierPlatRapide(
 ) {
   const rapide = verif.catalogue.find((r) => r.id === recetteRapideId);
   if (!rapide) throw new ErreurApi("INTROUVABLE");
-  if (!rapide.mealTypes.includes(creneau)) {
+  if (!creneauxSeul(rapide).includes(creneau)) {
     throw new ErreurApi(
       "REPASINCOMPATIBLE",
       `Ce plat ne se mange pas ${MOMENTS[creneau].ce} : choisis-en un autre.`,
@@ -588,13 +632,13 @@ async function dejeunerUrgence(
   const actif = await menuActif(exigerFoyer(session));
   const aujourdhui = dateSansHeure(dateDuJour()).getTime();
   const duJour = actif.meals.filter((m) => m.slot === "lunch" && m.date.getTime() === aujourdhui);
-  if (duJour.some((m) => m.course)) {
+  if (duJour.some(estPlatDeFete)) {
     throw new ErreurApi(
       "DONNEESINVALIDES",
       "Ce midi, c'est le repas de fête : il n'est pas remplacé.",
     );
   }
-  const ceMidi = duJour.find((m) => m.status === "planned");
+  const ceMidi = duJour.find((m) => !m.course && m.status === "planned");
   if (!ceMidi) throw new ErreurApi("DONNEESINVALIDES", "Aucun déjeuner prévu ce midi à remplacer.");
   // Des restes déjà cuisinés : les remplacer, ce serait les jeter
   if (ceMidi.leftoverFromId) {
@@ -604,14 +648,14 @@ async function dejeunerUrgence(
     );
   }
   const ancienneRecette = ceMidi.recipe.title;
-  const plan: PlanAModifier = { ...actif, meals: repasDeLaSemaine(actif.meals) };
+  const plan = versPlanAModifier(actif);
   const verif = await chargerPourModifier(session, plan);
   verifierPlatRapide(verif, recetteRapideId, "lunch");
 
   const avant = versPlaces(plan);
   try {
     const joursDeFete = actif.meals
-      .filter((m) => m.course && m.slot === "lunch")
+      .filter((m) => estPlatDeFete(m) && m.slot === "lunch")
       .map((m) => jourDuMenu(plan, m.date));
     const { repas: apres, retires } = decalerDejeuners(
       avant,
@@ -657,7 +701,7 @@ async function petitDejeunerUrgence(
   if (jour < 0 || jour >= JOURSSEMAINE) {
     throw new ErreurApi("DONNEESINVALIDES", "Le menu actif ne couvre pas aujourd'hui.");
   }
-  const plan: PlanAModifier = { ...actif, meals: repasDeLaSemaine(actif.meals) };
+  const plan = versPlanAModifier(actif);
   const verif = await chargerPourModifier(session, plan);
   const rapide = verifierPlatRapide(verif, recetteRapideId, "breakfast");
 
@@ -709,6 +753,8 @@ export async function creneauUrgence(
       slot: "lunch",
       date: aujourdhui,
       status: "planned",
+      // Une salade gardée à côté ne compte pas comme le déjeuner
+      OR: [{ course: null }, { course: { not: COURSEACOTE } }],
       mealPlan: { householdId: session.householdId, status: "active" },
     },
     select: { id: true },

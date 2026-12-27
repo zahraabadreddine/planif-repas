@@ -350,7 +350,7 @@ export function formaterContextePourPrompt(contexte: ContexteAgent): string {
     lignes.push(`Menu en cours (semaine du ${moment.menu.weekStart}, ${moment.menu.status}) :`);
     for (const repas of moment.menu.meals) {
       lignes.push(
-        `- ${repas.date} ${repas.slot} : ${repas.recipe.title} (${repas.recipe.minutes} min, ${repas.recipe.coutFcfa} FCFA)`,
+        `- ${repas.date} ${repas.slot}${repas.course ? ` (${repas.course})` : ""} : ${repas.recipe.title} (${repas.recipe.minutes} min, ${repas.recipe.coutFcfa} FCFA)`,
       );
     }
   }

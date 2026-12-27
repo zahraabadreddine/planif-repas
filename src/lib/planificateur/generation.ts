@@ -13,6 +13,7 @@ import { coutRecette } from "@/lib/catalogue/cout";
 import { genererListe, type ListeEnregistree } from "@/lib/courses/generation";
 import { listerMembres } from "@/lib/foyer/membres";
 import type { Note } from "@/lib/validation/note";
+import { creneauxSeul } from "./accompagnement";
 import { composerMenu, type ParametresComposition } from "./composition";
 import { equipementManquant, incompatibilites, restrictionsDuFoyer } from "./filtres";
 import { classer, ingredientPrincipal, JOURSVARIETE, type RecetteANoter } from "./score";
@@ -29,7 +30,8 @@ export type RepasEnregistre = {
   servings: number;
   status: MealStatus;
   leftoverFromId: string | null;
-  // Plat d'un repas de fête (entrée, plat, accompagnement, dessert), sinon null
+  // Plat d'un repas de fête (entrée, plat, accompagnement, dessert), « à côté » pour une entrée
+  // gardée avec un repas ordinaire, sinon null
   course: string | null;
   recipe: { id: string; title: string; minutes: number; coutFcfa: number };
 };
@@ -113,15 +115,20 @@ function decaler(date: Date, jours: number): Date {
 export const ingredientsAFiltrer = (recette: LigneRecette) =>
   recette.ingredients.map((l) => l.ingredient);
 
-/** Une recette du catalogue, sous les formes attendues par la notation et la vérification. */
+/**
+ * Une recette du catalogue, sous les formes attendues par la notation et la vérification.
+ * Une entrée ou un dessert ne fait pas un repas : ses créneaux de midi et du soir sont retirés,
+ * sauf si elle est déjà au menu (un ancien menu doit rester modifiable).
+ */
 export function versCandidate(
   recette: LigneRecette,
   maintenant: Date,
+  dejaAuMenu = false,
 ): RecetteAVerifier & RecetteANoter {
   const sansPrincipal = {
     id: recette.id,
     cuisine: recette.cuisine,
-    mealTypes: recette.mealTypes,
+    mealTypes: dejaAuMenu ? recette.mealTypes : creneauxSeul(recette),
     minutes: recette.prepMinutes + recette.cookMinutes,
     coutParPortionFcfa: coutRecette(lignesPourCout(recette), recette.servings, maintenant)
       .parPersonneFcfa,

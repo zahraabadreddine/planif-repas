@@ -51,6 +51,25 @@ export function formaterProposition(p: {
           fete: data.fete,
         };
       }
+      if (data.aCote) {
+        const plat = data.aCote as {
+          titre?: string;
+          repas?: string;
+          role?: string;
+          coutFcfa?: number;
+          sansPrix?: string[];
+        };
+        const cout = typeof plat.coutFcfa === "number" ? ` · ${fcfa(plat.coutFcfa)} en plus` : "";
+        const manque = plat.sansPrix?.length ? ` (prix inconnu : ${plat.sansPrix.join(", ")})` : "";
+        return {
+          id: p.id,
+          type: p.type,
+          status: p.status,
+          title: plat.titre ?? "Une entrée",
+          label: `À côté de « ${plat.repas ?? "?"} »`,
+          summary: `${plat.role ?? "entrée"}${cout}${manque}`,
+        };
+      }
       if (typeof data.portions === "number") {
         return {
           id: p.id,

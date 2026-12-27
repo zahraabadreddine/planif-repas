@@ -165,6 +165,7 @@ describe("proposeMealChange", () => {
       prepMinutes: 10,
       cookMinutes: 15,
       validated: true,
+      tags: ["plat de rue"],
     });
     mocks.creerProposition.mockResolvedValue({ ...PROPOSITION, type: "mealChange" });
 
@@ -201,6 +202,29 @@ describe("proposeMealChange", () => {
     );
 
     expect(result.erreur).toContain("introuvable");
+    expect(mocks.creerProposition).not.toHaveBeenCalled();
+  });
+
+  it("ne remplace jamais un plat par une entrée", async () => {
+    mocks.plannedMealFindUnique.mockResolvedValue({
+      id: "repas-1",
+      recipe: { title: "Riz" },
+      mealPlan: { householdId: "h1" },
+    });
+    mocks.recipeFindUnique.mockResolvedValue({
+      id: "rec-3",
+      title: "Houmous",
+      prepMinutes: 15,
+      cookMinutes: 90,
+      validated: true,
+      tags: ["entrée"],
+    });
+    const result = await proposeMealChange.executer(
+      SESSION,
+      { repasId: "repas-1", recetteId: "rec-3" },
+      CTX,
+    );
+    expect(result.erreur).toContain("proposerACote");
     expect(mocks.creerProposition).not.toHaveBeenCalled();
   });
 
