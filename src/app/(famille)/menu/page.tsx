@@ -9,6 +9,8 @@ import {
   lundiEnToutesLettres,
 } from "@/lib/planificateur/semaines";
 import { sessionDeLaPage } from "../foyer/commun";
+import { lirePetitDejeuner } from "@/lib/foyer/petit-dejeuner";
+import { ChoixPetitDejeunerFoyer } from "./choix-petit-dejeuner";
 import { MenuInteractif } from "./menu-interactif";
 import { NavigationSemaines } from "./navigation-semaines";
 
@@ -28,8 +30,19 @@ export default async function MenuPage({ searchParams }: Props) {
   const lundiDuJour = lundiCourant();
   const lundi = semaineDemandee((await searchParams).semaine, lundiDuJour);
   const passee = lundi < lundiDuJour;
-  const menu = await lireMenuDeLaSemaine(session, lundi);
-  const navigation = <NavigationSemaines lundi={lundi} lundiDuJour={lundiDuJour} />;
+  const [menu, petitDejeuner] = await Promise.all([
+    lireMenuDeLaSemaine(session, lundi),
+    lirePetitDejeuner(session),
+  ]);
+  const peutEcrire = session.acces !== "view";
+  // Avant de préparer un menu, ou tant que la famille n'a pas répondu
+  const question = peutEcrire && !passee && (!menu || !petitDejeuner);
+  const navigation = (
+    <>
+      <NavigationSemaines lundi={lundi} lundiDuJour={lundiDuJour} />
+      {question && <ChoixPetitDejeunerFoyer actuel={petitDejeuner} />}
+    </>
+  );
 
   if (!menu) {
     const demande = `Prépare-moi le menu de la semaine du ${lundiEnToutesLettres(lundi)}.`;
@@ -41,7 +54,7 @@ export default async function MenuPage({ searchParams }: Props) {
           <p className="font-hand text-[23px] font-bold leading-tight text-puce">
             {passee ? "Pas de menu cette semaine-là" : "Pas encore de menu pour cette semaine"}
           </p>
-          {!passee && session.acces !== "view" && (
+          {!passee && peutEcrire && (
             <>
               <HandNote className="mt-2 text-xl text-cacao" tilt={-2}>
                 Umi peut t&apos;en préparer un !
@@ -63,7 +76,6 @@ export default async function MenuPage({ searchParams }: Props) {
     where: { id: session.householdId! },
     select: { weeklyBudgetFcfa: true },
   });
-  const peutEcrire = session.acces !== "view";
 
   return (
     <MenuInteractif

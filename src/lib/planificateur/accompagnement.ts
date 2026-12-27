@@ -16,11 +16,11 @@ export function roleACote(tags: string[]): RoleACote | null {
   return ROLESACOTE.find((role) => tags.includes(role)) ?? null;
 }
 
-/** Repas que la recette peut faire à elle seule : une entrée n'est ni un déjeuner ni un dîner. */
+/** Repas que la recette peut faire à elle seule : aucun, sauf le matin pour un dessert (crêpes). */
 export function creneauxSeul(recette: { tags: string[]; mealTypes: MealSlot[] }): MealSlot[] {
-  return roleACote(recette.tags)
-    ? recette.mealTypes.filter((creneau) => creneau === "breakfast")
-    : recette.mealTypes;
+  const role = roleACote(recette.tags);
+  if (!role) return recette.mealTypes;
+  return role === "dessert" ? recette.mealTypes.filter((creneau) => creneau === "breakfast") : [];
 }
 
 type AvecCourse = { course?: string | null };

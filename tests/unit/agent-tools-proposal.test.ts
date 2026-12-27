@@ -8,6 +8,13 @@ const mocks = vi.hoisted(() => ({
   recipeFindUnique: vi.fn(),
   ingredientFindMany: vi.fn(),
   agentProposalUpdateMany: vi.fn(),
+  lirePetitDejeuner: vi.fn(),
+  enregistrerPetitDejeuner: vi.fn(),
+}));
+
+vi.mock("@/lib/foyer/petit-dejeuner", () => ({
+  lirePetitDejeuner: mocks.lirePetitDejeuner,
+  enregistrerPetitDejeuner: mocks.enregistrerPetitDejeuner,
 }));
 
 vi.mock("@/lib/agent/proposals", () => ({
@@ -56,6 +63,7 @@ const PROPOSITION = {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.creerProposition.mockResolvedValue(PROPOSITION);
+  mocks.lirePetitDejeuner.mockResolvedValue("les deux");
 });
 
 // --- proposeProfileUpdate ---
@@ -93,6 +101,23 @@ describe("proposeProfileUpdate", () => {
 // --- generateWeekPlan ---
 
 describe("generateWeekPlan", () => {
+  it("ne crée aucun menu tant que la famille n'a pas répondu sur le petit déjeuner", async () => {
+    mocks.lirePetitDejeuner.mockResolvedValue(null);
+    const result = await generateWeekPlan.executer(SESSION, {}, CTX);
+    expect(result).toMatchObject({ menuCree: false });
+    expect(result.questionAPoser).toContain("petit déjeuner");
+    expect(mocks.genererMenu).not.toHaveBeenCalled();
+    expect(mocks.creerProposition).not.toHaveBeenCalled();
+  });
+
+  it("retient la réponse de la famille avant de composer le menu", async () => {
+    mocks.lirePetitDejeuner.mockResolvedValue(null);
+    mocks.genererMenu.mockResolvedValue({ id: "menu-4", estimatedCostFcfa: 21000, meals: [] });
+    await generateWeekPlan.executer(SESSION, { petitDejeuner: "salé" }, CTX);
+    expect(mocks.enregistrerPetitDejeuner).toHaveBeenCalledWith(SESSION, "salé", "agent");
+    expect(mocks.genererMenu).toHaveBeenCalled();
+  });
+
   it("génère un menu et crée une proposition weekPlan", async () => {
     mocks.genererMenu.mockResolvedValue({
       id: "menu-1",

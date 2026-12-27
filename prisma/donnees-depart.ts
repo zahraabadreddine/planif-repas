@@ -1528,7 +1528,7 @@ export const recettesDepart: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["rapide", "végétarien"],
+    tags: ["salé", "rapide", "végétarien"],
     reference: recetteTraditionnelle("ivoirienne"),
     ingredients: [
       { name: "Baguette", quantity: 2, unit: "pièce" },
@@ -1937,7 +1937,7 @@ export const recettesDepart: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "une poêle"],
+    tags: ["salé", "végétarien", "une poêle"],
     reference: recetteTraditionnelle("tunisienne"),
     ingredients: [
       { name: "Œufs", quantity: 4, unit: "pièce" },

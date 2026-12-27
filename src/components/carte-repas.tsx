@@ -4,7 +4,11 @@ import { ArrowRight, SwapIcon } from "./icones";
 import { fcfa } from "@/lib/format";
 import type { MealSlot, Recipe } from "@/lib/types";
 
-const SLOTLABEL: Record<MealSlot, string> = { lunch: "à midi", dinner: "le soir" };
+const SLOTLABEL: Record<MealSlot, string> = {
+  breakfast: "le matin",
+  lunch: "à midi",
+  dinner: "le soir",
+};
 
 type Props = {
   recipe: Recipe;

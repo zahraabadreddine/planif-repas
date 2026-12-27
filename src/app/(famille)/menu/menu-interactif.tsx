@@ -13,6 +13,7 @@ import type { MenuEnregistre, RepasEnregistre } from "@/lib/planificateur/genera
 import type { MealSlot, Recipe } from "@/lib/types";
 import { BoutonCuisine } from "./bouton-cuisine";
 import { estACote, roleACote } from "@/lib/planificateur/accompagnement";
+import { goutDe } from "@/lib/planificateur/petit-dejeuner";
 import { libelleSemaine } from "@/lib/planificateur/semaines";
 import { CATEGORIESPLAT } from "@/lib/validation/plat-foyer";
 
@@ -161,8 +162,13 @@ export function MenuInteractif({
         tags: string[];
         cout: { totalFcfa: number };
       }[];
-      // Une entrée se choisit à côté d'un plat, jamais à sa place
-      const proposees = recettes.filter((r) => (roleACote(r.tags) !== null) === aCote);
+      // Le matin, les recettes sucrées ou salées du petit déjeuner ; sinon, une entrée se choisit
+      // à côté d'un plat, jamais à sa place
+      const proposees = recettes.filter((r) =>
+        repas.slot === "breakfast"
+          ? goutDe(r.tags) !== null
+          : (roleACote(r.tags) !== null) === aCote,
+      );
       if (proposees.length === 0) {
         throw new Error("Aucune recette à proposer ici.");
       }

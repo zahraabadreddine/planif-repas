@@ -60,7 +60,7 @@ Un fichier par outil dans `src/lib/agent/tools/`, avec son schéma d'entrée zod
 | `findRecipesFromStock` | personnes, maxMinutes facultatifs | Lecture ; même logique que « Vider le frigo » : rien à acheter ; sans recette, renvoie les aliments autorisés du stock (allergies et régimes retirés par le code) |
 | `findWhereToBuy` | identifiant de liste, ou ingrédients ; type de lieu facultatif | Lecture |
 | `proposeProfileUpdate` | membre, restriction, budget, équipement ou quartier à ajouter ou modifier | Proposition |
-| `generateWeekPlan` | weekStart | Proposition |
+| `generateWeekPlan` | weekStart, petitDejeuner (sucré, salé, les deux, non) | Proposition ; sans réponse connue sur le petit déjeuner, ne crée rien et renvoie la question à poser ; retient la réponse de la famille |
 | `proposeMealChange` | repas, et soit nouvelle recette, soit portions (50 au plus) | Proposition ; une seule sorte de changement à la fois |
 | `proposerACote` | repas du menu, entrée, accompagnement ou dessert | Proposition (`mealChange`) : le plat s'ajoute à côté du repas, sans le remplacer ; le code vérifie allergies, temps et budget |
 | `proposerRepasCuisine` | repas du menu | Carte avec le bouton « C'est cuisiné » : la famille appuie, le code retire les ingrédients du stock ; l'IA n'écrit rien |
