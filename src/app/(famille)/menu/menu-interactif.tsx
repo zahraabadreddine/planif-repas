@@ -12,6 +12,7 @@ import { couleursAssiette } from "@/lib/couleurs-assiette";
 import type { MenuEnregistre, RepasEnregistre } from "@/lib/planificateur/generation";
 import type { MealSlot, Recipe } from "@/lib/types";
 import { BoutonCuisine } from "./bouton-cuisine";
+import { estACote, roleACote } from "@/lib/planificateur/accompagnement";
 import { libelleSemaine } from "@/lib/planificateur/semaines";
 import { CATEGORIESPLAT } from "@/lib/validation/plat-foyer";
 
@@ -37,7 +38,8 @@ type JourDuMenu = {
 };
 
 type SlotUI = MealSlot;
-type RepasCible = { mealId: string; slot: SlotUI; currentId: string };
+// aCote : on ajoute une entrée à côté du repas, au lieu de changer son plat
+type RepasCible = { mealId: string; slot: SlotUI; currentId: string; aCote: boolean };
 
 const JOURSCOURTS = ["LUN", "MAR", "MER", "JEU", "VEN", "SAM", "DIM"];
 const JOURSLONGS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
@@ -65,12 +67,13 @@ function jourDuMenu(date: string): { short: string; label: string } {
   };
 }
 
-/** Midi avant le soir ; un repas de fête dans l'ordre entrée, plat, accompagnement, dessert. */
+/** Midi avant le soir ; une fête dans l'ordre entrée → dessert ; un plat à côté suit son repas. */
 const ORDRECRENEAU = ["breakfast", "lunch", "dinner"];
 const ORDREPLATS: readonly string[] = CATEGORIESPLAT;
 function ordreDuJour(a: RepasEnregistre, b: RepasEnregistre): number {
   return (
     ORDRECRENEAU.indexOf(a.slot) - ORDRECRENEAU.indexOf(b.slot) ||
+    Number(estACote(a)) - Number(estACote(b)) ||
     ORDREPLATS.indexOf(a.course ?? "") - ORDREPLATS.indexOf(b.course ?? "")
   );
 }
@@ -129,6 +132,7 @@ export function MenuInteractif({
   const [alternatives, setAlternatives] = useState<Recipe[]>([]);
   const [chargement, setChargement] = useState(false);
   const [activation, setActivation] = useState(false);
+  const [retrait, setRetrait] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
   const estBrouillon = menu.status === "draft";
@@ -141,8 +145,9 @@ export function MenuInteractif({
     `Menu de la semaine (${libelleSemaine(menu.weekStart)})\n` +
     jours.map((j) => `${j.label} : ${j.meals.map((m) => m.recipe.title).join(" / ")}`).join("\n");
 
-  async function ouvrirChoix(repas: RepasEnregistre) {
-    setCible({ mealId: repas.id, slot: repas.slot as SlotUI, currentId: repas.recipe.id });
+  async function ouvrirChoix(repas: RepasEnregistre, aCote = false) {
+    setCible({ mealId: repas.id, slot: repas.slot as SlotUI, currentId: repas.recipe.id, aCote });
+    setErreur(null);
     setChargement(true);
     try {
       const res = await fetch("/api/recipes");
@@ -153,10 +158,16 @@ export function MenuInteractif({
         title: string;
         minutes: number;
         servings: number;
+        tags: string[];
         cout: { totalFcfa: number };
       }[];
+      // Une entrée se choisit à côté d'un plat, jamais à sa place
+      const proposees = recettes.filter((r) => (roleACote(r.tags) !== null) === aCote);
+      if (proposees.length === 0) {
+        throw new Error("Aucune recette à proposer ici.");
+      }
       setAlternatives(
-        recettes.map((r) => ({
+        proposees.map((r) => ({
           id: r.id,
           name: r.title,
           minutes: r.minutes,
@@ -168,8 +179,8 @@ export function MenuInteractif({
           steps: [],
         })),
       );
-    } catch {
-      setErreur("Impossible de charger les recettes.");
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : "Impossible de charger les recettes.");
       setCible(null);
     } finally {
       setChargement(false);
@@ -179,8 +190,9 @@ export function MenuInteractif({
   async function choisirRecette(recipeId: string) {
     if (!cible) return;
     try {
-      const res = await fetch(`/api/planned-meals/${cible.mealId}`, {
-        method: "PATCH",
+      const url = `/api/planned-meals/${cible.mealId}`;
+      const res = await fetch(cible.aCote ? `${url}/side` : url, {
+        method: cible.aCote ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ recipeId }),
       });
@@ -195,6 +207,23 @@ export function MenuInteractif({
     } catch (e) {
       setErreur(e instanceof Error ? e.message : "Une erreur est survenue.");
       setCible(null);
+    }
+  }
+
+  async function retirerACote(repasId: string) {
+    setRetrait(repasId);
+    setErreur(null);
+    try {
+      const res = await fetch(`/api/planned-meals/${repasId}/side`, { method: "DELETE" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error?.message ?? "Impossible de retirer ce plat.");
+      }
+      router.refresh();
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : "Une erreur est survenue.");
+    } finally {
+      setRetrait(null);
     }
   }
 
@@ -292,16 +321,40 @@ export function MenuInteractif({
               recipe={versRecetteUI(repas)}
               slot={repas.slot as SlotUI}
               tag={
-                repas.course
-                  ? `fête · ${repas.course}`
-                  : repas.leftoverFromId
-                    ? "restes"
-                    : undefined
+                estACote(repas)
+                  ? "à côté"
+                  : repas.course
+                    ? `fête · ${repas.course}`
+                    : repas.leftoverFromId
+                      ? "restes"
+                      : undefined
               }
               delay={i * 90}
               // Un plat de fête se change avec Umi, dans le menu de fête
               onChanger={peutModifier && !repas.course ? () => ouvrirChoix(repas) : undefined}
             />
+            {peutModifier &&
+              repas.status === "planned" &&
+              !repas.course &&
+              repas.slot !== "breakfast" && (
+                <button
+                  type="button"
+                  onClick={() => ouvrirChoix(repas, true)}
+                  className="press min-h-11 self-start pl-1 text-sm font-extrabold text-palme underline underline-offset-4"
+                >
+                  + Ajouter une entrée à côté
+                </button>
+              )}
+            {peutModifier && repas.status === "planned" && estACote(repas) && (
+              <button
+                type="button"
+                disabled={retrait !== null}
+                onClick={() => retirerACote(repas.id)}
+                className="press min-h-11 self-start pl-1 text-sm font-extrabold text-carmin underline underline-offset-4 disabled:opacity-60"
+              >
+                {retrait === repas.id ? "Retrait…" : `Retirer ${repas.recipe.title}`}
+              </button>
+            )}
             {/* Un menu validé : cuisiner retire les ingrédients du stock (un reste ne retire rien) */}
             {!estBrouillon && peutCuisiner && !repas.leftoverFromId && (
               <div className="pl-1">
@@ -355,6 +408,7 @@ export function MenuInteractif({
       {cible && !chargement && alternatives.length > 0 && (
         <ChoixRecette
           slot={cible.slot}
+          titre={cible.aCote ? "Une entrée à côté" : undefined}
           currentId={cible.currentId}
           recipes={alternatives}
           onChoose={choisirRecette}

@@ -1620,7 +1620,7 @@ export const recettesDepart: RecetteDepart[] = [
     needsCooking: false,
     servings: 4,
     difficulty: 1,
-    tags: ["sans cuisson", "végétarien"],
+    tags: ["entrée", "sans cuisson", "végétarien"],
     reference:
       "Hadia Zebib Khanafer, Hadia's Lebanese Cuisine, « Authentic Lebanese Tabbouleh » : hadiaslebanesecuisine.com/blog/wprm_print/authentic-lebanese-tabbouleh",
     ingredients: [
@@ -1673,7 +1673,7 @@ export const recettesDepart: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "trempage la veille"],
+    tags: ["entrée", "végétarien", "trempage la veille"],
     reference: recetteTraditionnelle("libanaise"),
     ingredients: [
       { name: "Pois chiches secs", quantity: 250, unit: "g" },
@@ -1775,7 +1775,7 @@ export const recettesDepart: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "sucré"],
+    tags: ["dessert", "végétarien", "sucré"],
     reference:
       "Philippe Etchebest, chef français, recette publiée par le Guide Michelin (13 août 2021).",
     ingredients: [

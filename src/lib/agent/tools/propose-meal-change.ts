@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { SessionVerifiee } from "@/lib/auth/garde";
 import { prisma } from "@/lib/db";
+import { roleACote } from "@/lib/planificateur/accompagnement";
 import { creerProposition } from "@/lib/agent/proposals";
 import { PORTIONSMAX } from "@/lib/validation/repas";
 import type { ContexteOutil, OutilAgent } from "./types";
@@ -58,10 +59,23 @@ async function executer(session: SessionVerifiee, input: Input, contexte: Contex
 
   const recette = await prisma.recipe.findUnique({
     where: { id: input.recetteId },
-    select: { id: true, title: true, prepMinutes: true, cookMinutes: true, validated: true },
+    select: {
+      id: true,
+      title: true,
+      prepMinutes: true,
+      cookMinutes: true,
+      validated: true,
+      tags: true,
+    },
   });
   if (!recette || !recette.validated) {
     return { erreur: "Recette introuvable ou non validée." };
+  }
+  const role = roleACote(recette.tags);
+  if (role) {
+    return {
+      erreur: `« ${recette.title} » ne fait pas un repas (${role}) : propose-le à côté du plat avec proposerACote.`,
+    };
   }
 
   const proposition = await creerProposition(contexte.conversationId, "mealChange", {

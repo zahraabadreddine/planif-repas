@@ -1028,7 +1028,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "sans gluten"],
+    tags: ["entrée", "végétarien", "sans gluten"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Aubergine", quantity: 800, unit: "g" },
@@ -1175,7 +1175,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: false,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "rapide"],
+    tags: ["entrée", "salade", "végétarien", "rapide"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Pois chiches", quantity: 400, unit: "g" },
@@ -1253,7 +1253,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "snack", "économique"],
+    tags: ["entrée", "végétarien", "snack", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Pomme de terre", quantity: 800, unit: "g" },
@@ -1516,7 +1516,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: false,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "rapide", "économique"],
+    tags: ["entrée", "salade", "végétarien", "rapide", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Chou", quantity: 500, unit: "g" },
@@ -1550,7 +1550,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: false,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "rapide"],
+    tags: ["entrée", "salade", "végétarien", "rapide"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Concombre", quantity: 600, unit: "g" },
@@ -2160,7 +2160,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "économique"],
+    tags: ["entrée", "salade", "végétarien", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Lentilles", quantity: 300, unit: "g" },
@@ -2196,7 +2196,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "économique"],
+    tags: ["entrée", "salade", "végétarien", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Pomme de terre", quantity: 800, unit: "g" },
@@ -2421,7 +2421,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 2,
-    tags: ["végétarien", "économique"],
+    tags: ["accompagnement", "végétarien", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Farine de blé", quantity: 500, unit: "g" },
@@ -2620,7 +2620,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien"],
+    tags: ["accompagnement", "végétarien"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Pomme de terre", quantity: 1, unit: "kg" },
@@ -2810,7 +2810,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "sans gluten"],
+    tags: ["entrée", "végétarien", "sans gluten"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Aubergine", quantity: 700, unit: "g" },
@@ -2849,7 +2849,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "économique"],
+    tags: ["entrée", "salade", "végétarien", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Carotte", quantity: 600, unit: "g" },
@@ -2926,7 +2926,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "sans gluten"],
+    tags: ["entrée", "salade", "végétarien", "sans gluten"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Poivron", quantity: 3, unit: "pièce" },
@@ -3440,7 +3440,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "rapide", "économique"],
+    tags: ["accompagnement", "végétarien", "rapide", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Chou", quantity: 800, unit: "g" },

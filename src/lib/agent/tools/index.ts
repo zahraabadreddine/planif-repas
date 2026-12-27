@@ -10,6 +10,7 @@ import { findWhereToBuy } from "./find-where-to-buy";
 import { proposeProfileUpdate } from "./propose-profile-update";
 import { generateWeekPlan } from "./generate-week-plan";
 import { proposeMealChange } from "./propose-meal-change";
+import { proposerACote } from "./proposer-a-cote";
 import { recordPurchase } from "./record-purchase";
 import { planEmergency } from "./plan-emergency";
 import { buildShoppingList } from "./build-shopping-list";
@@ -37,6 +38,7 @@ const liste: OutilAgent<any>[] = [
   proposeProfileUpdate,
   generateWeekPlan,
   proposeMealChange,
+  proposerACote,
   recordPurchase,
   planEmergency,
   buildShoppingList,

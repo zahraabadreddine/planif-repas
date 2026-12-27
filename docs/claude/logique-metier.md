@@ -13,6 +13,15 @@
 5. **Échec** : Claude recompose avec la raison, deux fois au maximum ; ensuite, le code compose seul à partir des meilleurs scores.
 6. **Résultat** : menu `draft` avec explication ; à la validation, il devient `active` et la liste de courses est générée.
 
+### Entrées, mezzés, accompagnements et desserts
+
+Une recette étiquetée « entrée », « accompagnement » ou « dessert » (`Recipe.tags`) ne fait pas un repas : le code ne la choisit jamais seule à midi ou le soir (menu, remplacement, mode urgence). Les règles sont dans `src/lib/planificateur/accompagnement.ts`.
+
+- **À côté d'un plat** : Umi peut en proposer une avec un repas du menu, ou la famille l'ajoute depuis la page Menu. Elle la garde ou la refuse, et peut la retirer ensuite. Le repas est enregistré avec `PlannedMeal.course` = « à côté ».
+- **Vérifications** : allergies et régimes, équipement, 60 min au plus un soir de semaine, budget de la semaine. Son coût s'ajoute à celui du menu et ses ingrédients à la liste de courses.
+- **Elle reste à son jour et à son créneau** si le plat principal est déplacé, remplacé ou décalé par le mode urgence.
+- Elles restent disponibles dans le catalogue et les menus de fête.
+
 ### Liste de courses (`src/lib/courses/`)
 
 1. Additionner les ingrédients des repas du menu, ajustés aux portions, en tenant compte des restes prévus.

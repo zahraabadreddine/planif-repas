@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { SessionVerifiee } from "@/lib/auth/garde";
+import { roleACote } from "@/lib/planificateur/accompagnement";
 import { listerCatalogue } from "@/lib/catalogue/recettes";
 import type { Filtres } from "@/lib/validation/catalogue";
 import type { OutilAgent } from "./types";
@@ -11,6 +12,12 @@ const schema = z
     cuisine: z.string().optional().describe("Type de cuisine (ivoirienne, africaine…)"),
     sansCuisson: z.boolean().optional().describe("Recettes sans cuisson uniquement"),
     maxCoutFcfa: z.number().int().positive().optional().describe("Coût maximum en FCFA"),
+    aCote: z
+      .boolean()
+      .optional()
+      .describe(
+        "true : seulement les entrées, mezzés, accompagnements et desserts ; false : seulement les plats complets",
+      ),
     ingredients: z.array(z.string()).optional().describe("Ingrédients souhaités dans la recette"),
   })
   .strict();
@@ -60,6 +67,8 @@ async function executer(session: SessionVerifiee, input: Input, contexte: unknow
       portions: r.servings,
       coutFcfa: r.cout.totalFcfa,
       tags: r.tags,
+      // Entrée, accompagnement ou dessert : jamais seul à midi ou le soir
+      repasComplet: roleACote(r.tags) === null,
     })),
   };
 }
@@ -72,6 +81,9 @@ async function chercher(session: SessionVerifiee, filtres: Filtres, input: Input
 
   if (input.sansCuisson) {
     resultats = resultats.filter((r) => r.tags.includes("sans-cuisson"));
+  }
+  if (input.aCote !== undefined) {
+    resultats = resultats.filter((r) => (roleACote(r.tags) !== null) === input.aCote);
   }
   if (input.ingredients && input.ingredients.length > 0) {
     const voulus = input.ingredients.map((i) => i.toLowerCase());

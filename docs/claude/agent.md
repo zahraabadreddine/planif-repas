@@ -56,12 +56,13 @@ Un fichier par outil dans `src/lib/agent/tools/`, avec son schéma d'entrée zod
 | `getHouseholdProfile` | aucune | Lecture |
 | `getWeekPlan` | weekStart facultatif | Lecture |
 | `getStock` | aucune | Lecture |
-| `searchRecipes` | texte, maxMinutes, cuisine, noCooking, maxCostFcfa, ingrédients | Lecture ; allergènes déjà filtrés ; sans résultat pour les mots-clés, renvoie les recettes des autres critères |
+| `searchRecipes` | texte, maxMinutes, cuisine, noCooking, maxCostFcfa, ingrédients, aCote (entrées ou plats complets) | Lecture ; allergènes déjà filtrés ; sans résultat pour les mots-clés, renvoie les recettes des autres critères |
 | `findRecipesFromStock` | personnes, maxMinutes facultatifs | Lecture ; même logique que « Vider le frigo » : rien à acheter ; sans recette, renvoie les aliments autorisés du stock (allergies et régimes retirés par le code) |
 | `findWhereToBuy` | identifiant de liste, ou ingrédients ; type de lieu facultatif | Lecture |
 | `proposeProfileUpdate` | membre, restriction, budget, équipement ou quartier à ajouter ou modifier | Proposition |
 | `generateWeekPlan` | weekStart | Proposition |
 | `proposeMealChange` | repas, et soit nouvelle recette, soit portions (50 au plus) | Proposition ; une seule sorte de changement à la fois |
+| `proposerACote` | repas du menu, entrée, accompagnement ou dessert | Proposition (`mealChange`) : le plat s'ajoute à côté du repas, sans le remplacer ; le code vérifie allergies, temps et budget |
 | `proposerRepasCuisine` | repas du menu | Carte avec le bouton « C'est cuisiné » : la famille appuie, le code retire les ingrédients du stock ; l'IA n'écrit rien |
 | `listerIngredientsPermis` | aucune | Lecture ; ingrédients du catalogue sans allergène ni régime interdit, retirés par le code |
 | `proposerIdeePlat` | titre, catégorie, ingrédients du catalogue, étapes, personnes | Carte « Idée d'Umi » d'un plat hors catalogue, vérifiée par le code ; ni quantité ni prix ; rien n'est enregistré |

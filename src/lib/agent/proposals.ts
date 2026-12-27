@@ -12,6 +12,7 @@ import {
 } from "@/lib/planificateur/modification";
 import { PORTIONSMAX } from "@/lib/validation/repas";
 import { feteSchema } from "@/lib/validation/fete";
+import { ajouterACote } from "@/lib/planificateur/a-cote";
 import { appliquerFete } from "@/lib/planificateur/fete";
 import { MOMENTS } from "@/lib/planificateur/moment";
 import { declarerAchats } from "@/lib/stock/achats";
@@ -52,6 +53,11 @@ const fetePayload = z.object({
     // Chaque plat de la carte porte aussi son titre et son coût : seuls ces deux champs comptent
     plats: z.array(z.object({ recetteId: z.string(), categorie: z.string() })),
   }),
+});
+
+// Entrée ou accompagnement à garder à côté d'un repas : le coût de la carte est recalculé
+const aCotePayload = z.object({
+  aCote: z.object({ repasId: z.uuid(), recetteId: z.uuid() }),
 });
 
 const purchasePayload = z.object({
@@ -248,6 +254,13 @@ function preparerApplication(
           plats: fete.plats.map(({ recetteId, categorie }) => ({ recetteId, categorie })),
         });
         return () => appliquerFete(session, demande, choix.depassementAccepte === true);
+      }
+      if (typeof payload === "object" && payload !== null && "aCote" in payload) {
+        const { aCote } = validerPayload(aCotePayload, payload);
+        return async () => {
+          const { menu } = await ajouterACote(session, aCote.repasId, aCote.recetteId);
+          return { menuId: menu.id };
+        };
       }
       const donnees = validerPayload(mealChangePayload, payload);
       return () => appliquerMealChange(session, donnees);
