@@ -14,7 +14,7 @@ export async function PUT(requete: Request) {
 
     const utilisatrice = await prisma.user.findUnique({
       where: { id: userId },
-      select: { passwordHash: true },
+      select: { passwordHash: true, email: true },
     });
     if (!utilisatrice) throw new ErreurApi("NONCONNECTE");
 
@@ -29,7 +29,8 @@ export async function PUT(requete: Request) {
       data: { passwordHash: await hacherMotDePasse(newPassword) },
     });
 
-    return NextResponse.json({ ok: true });
+    // Toutes les sessions tombent, celle-ci comprise : l'écran se reconnecte avec cet email
+    return NextResponse.json({ ok: true, email: utilisatrice.email });
   } catch (erreur) {
     return gererErreur(erreur);
   }

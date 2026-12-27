@@ -2,6 +2,7 @@ import type { HouseholdAccess, Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ErreurApi } from "@/lib/erreurs";
 import { auth } from "./config";
+import { empreinteDuMotDePasse } from "./empreinte";
 
 /** Droit sur le foyer : la personne qui l'a créé, ou une personne invitée (modifier ou voir). */
 export type AccesFoyer = "proprietaire" | HouseholdAccess;
@@ -31,6 +32,7 @@ export function accesAuFoyer(ligne: LigneAcces): AccesFoyer | null {
 /**
  * Garde de session, côté serveur. Lève NONCONNECTE (401) sans session valide.
  * Relit l'utilisatrice en base : un compte supprimé est refusé, le foyer et le droit sont toujours à jour.
+ * Une session ouverte avant un changement de mot de passe est refusée aussi.
  */
 export async function exigerSession(): Promise<SessionVerifiee> {
   const session = await auth();
@@ -42,12 +44,16 @@ export async function exigerSession(): Promise<SessionVerifiee> {
     select: {
       id: true,
       role: true,
+      passwordHash: true,
       householdId: true,
       householdAccess: true,
       household: { select: { ownerId: true } },
     },
   });
   if (!utilisatrice) throw new ErreurApi("NONCONNECTE");
+  if (session.user.empreinte !== (await empreinteDuMotDePasse(utilisatrice.passwordHash))) {
+    throw new ErreurApi("NONCONNECTE");
+  }
 
   return {
     userId: utilisatrice.id,
@@ -55,6 +61,16 @@ export async function exigerSession(): Promise<SessionVerifiee> {
     householdId: utilisatrice.householdId,
     acces: accesAuFoyer(utilisatrice),
   };
+}
+
+/** Pour les pages : la session valable, ou null s'il faut se (re)connecter. */
+export async function sessionOuNull(): Promise<SessionVerifiee | null> {
+  try {
+    return await exigerSession();
+  } catch (erreur) {
+    if (erreur instanceof ErreurApi) return null;
+    throw erreur;
+  }
 }
 
 /** Garde de rôle admin, côté serveur. Lève NONCONNECTE (401) ou INTERDIT (403). */

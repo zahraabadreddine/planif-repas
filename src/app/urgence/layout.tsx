@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/config";
+import { sessionOuNull } from "@/lib/auth/garde";
 import { CoqueMobile } from "@/components/coque-mobile";
 
 /** Écran plein écran réservé aux comptes connectés. */
 export default async function LayoutProtege({ children }: { children: React.ReactNode }) {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/connexion");
+  if (!(await sessionOuNull())) redirect("/connexion");
   return <CoqueMobile>{children}</CoqueMobile>;
 }

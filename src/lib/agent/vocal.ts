@@ -1,3 +1,4 @@
+import { creerLimiteur } from "@/lib/auth/limite";
 import { ErreurApi } from "@/lib/erreurs";
 
 // Message vocal du chat : le serveur fait écrire l'audio par Whisper (Groq), la famille relit
@@ -31,6 +32,14 @@ const VOCABULAIRE =
 
 export const VOCALINDISPONIBLE =
   "Le vocal n'est pas disponible pour le moment. Écris ton message, je t'aide pareil.";
+
+/** Vocaux par foyer et par 24 h : un seul compte ne peut pas épuiser la limite de Groq. */
+export const VOCAUXPARJOUR = 50;
+export const VOCALLIMITEATTEINTE =
+  "Tu as atteint la limite de vocaux pour aujourd'hui. Écris ton message, je t'aide pareil.";
+
+/** Compteur en mémoire, comme pour la connexion : il repart de zéro si le serveur redémarre. */
+export const limiteVocal = creerLimiteur(VOCAUXPARJOUR, 24 * 60 * 60 * 1000);
 
 /** « audio/webm;codecs=opus » → « audio/webm » ; null si le format n'est pas accepté. */
 export function typeVocal(type: string): string | null {

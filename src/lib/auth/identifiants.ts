@@ -1,6 +1,7 @@
 import { CredentialsSignin } from "@auth/core/errors";
 import { prisma } from "@/lib/db";
 import { connexionSchema } from "@/lib/validation/compte";
+import { empreinteDuMotDePasse } from "./empreinte";
 import { limiteConnexion } from "./limite";
 import { hacherMotDePasse, verifierMotDePasse } from "./motdepasse";
 
@@ -50,5 +51,6 @@ export async function verifierIdentifiants(identifiants: unknown) {
     email: utilisatrice.email,
     name: utilisatrice.fullName,
     role: utilisatrice.role,
+    empreinte: await empreinteDuMotDePasse(utilisatrice.passwordHash),
   };
 }

@@ -6,9 +6,17 @@ import { verifierIdentifiants } from "./identifiants";
 declare module "next-auth" {
   interface User {
     role?: Role;
+    empreinte?: string;
   }
   interface Session {
-    user: { id: string; role: Role; name?: string | null; email?: string | null };
+    user: {
+      id: string;
+      role: Role;
+      // Empreinte du mot de passe à la connexion, vérifiée par exigerSession
+      empreinte?: string;
+      name?: string | null;
+      email?: string | null;
+    };
   }
 }
 
@@ -17,6 +25,7 @@ declare module "@auth/core/jwt" {
   interface JWT {
     id?: string;
     role?: Role;
+    empreinte?: string;
   }
 }
 
@@ -40,6 +49,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id;
         token.role = user.role;
+        token.empreinte = user.empreinte;
       }
       return token;
     },
@@ -47,6 +57,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (token.id && token.role) {
         session.user.id = token.id;
         session.user.role = token.role;
+        session.user.empreinte = token.empreinte;
       }
       return session;
     },

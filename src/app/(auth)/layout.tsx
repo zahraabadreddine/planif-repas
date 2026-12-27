@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/config";
+import { sessionOuNull } from "@/lib/auth/garde";
 import { CoqueMobile } from "@/components/coque-mobile";
 import { UmamiLogo } from "@/components/logo";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
-  // Déjà connectée : pas besoin de revoir ces écrans.
-  const session = await auth();
-  if (session?.user?.id) redirect("/accueil");
+  // Déjà connectée : pas besoin de revoir ces écrans. Même vérification que les autres pages,
+  // sinon une session périmée tournerait en boucle entre la connexion et l'accueil.
+  if (await sessionOuNull()) redirect("/accueil");
 
   return (
     <CoqueMobile>

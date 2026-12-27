@@ -87,6 +87,7 @@ import { DELETE as annuler } from "@/app/api/household/invitations/[id]/route";
 import { POST as rejoindre } from "@/app/api/household/join/route";
 import { POST as quitter } from "@/app/api/household/leave/route";
 import { DELETE as retirer, PATCH as changerDroit } from "@/app/api/household/users/[id]/route";
+import { empreinteDuMotDePasse } from "@/lib/auth/empreinte";
 import { empreinteCode, limiteRejoindre } from "@/lib/foyer/invitations";
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -106,8 +107,11 @@ const corps = (methode: string, donnees?: unknown) =>
 const params = (valeur: string) => ({ params: Promise.resolve({ id: valeur }) });
 const compte = (userId: string) => base.users.find((u) => u.id === userId)!;
 
+const HACHAGE = "hachage-de-test";
+const EMPREINTE = await empreinteDuMotDePasse(HACHAGE);
+
 function connecter(userId: string) {
-  auth.mockResolvedValue({ user: { id: userId } });
+  auth.mockResolvedValue({ user: { id: userId, empreinte: EMPREINTE } });
 }
 
 async function creerCode(access: "edit" | "view" = "edit"): Promise<string> {
@@ -132,6 +136,7 @@ beforeEach(() => {
     id: userId,
     fullName,
     role: "user",
+    passwordHash: HACHAGE,
     householdId: foyer,
     householdAccess: droit,
   });
