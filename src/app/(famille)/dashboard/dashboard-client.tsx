@@ -165,7 +165,7 @@ export function DashboardClient({ donnees }: Props) {
         <button
           onClick={() => setPeriode("mois")}
           className={cx(
-            "press flex h-10 flex-1 items-center justify-center rounded-[14px_18px_16px_12px] text-sm font-extrabold transition-colors",
+            "press flex h-11 flex-1 items-center justify-center rounded-[14px_18px_16px_12px] text-sm font-extrabold transition-colors",
             periode === "mois" ? "bg-palme text-creme" : "bg-sable text-puce",
           )}
         >
@@ -174,7 +174,7 @@ export function DashboardClient({ donnees }: Props) {
         <button
           onClick={() => setPeriode("precedent")}
           className={cx(
-            "press flex h-10 flex-1 items-center justify-center rounded-[14px_18px_16px_12px] text-sm font-extrabold transition-colors",
+            "press flex h-11 flex-1 items-center justify-center rounded-[14px_18px_16px_12px] text-sm font-extrabold transition-colors",
             periode === "precedent" ? "bg-palme text-creme" : "bg-sable text-puce",
           )}
         >
