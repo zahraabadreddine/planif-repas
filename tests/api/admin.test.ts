@@ -18,6 +18,8 @@ const { prisma, exigerAdmin, hash } = vi.hoisted(() => {
       ingredient: mkCrud(),
       price: mkCrud(),
       store: mkCrud(),
+      marketUnit: mkCrud(),
+      neighborhood: mkCrud(),
       user: { ...mkCrud(), count: vi.fn() },
       household: { count: vi.fn() },
       mealPlan: { count: vi.fn() },
@@ -34,13 +36,13 @@ vi.mock("@/lib/db", () => ({ prisma }));
 vi.mock("@/lib/auth/garde", () => ({ exigerAdmin }));
 vi.mock("bcryptjs", () => ({ default: { hash }, hash }));
 
-import { GET as listRecipes } from "@/app/api/admin/recipes/route";
+import { GET as listRecipes, POST as creerRecette } from "@/app/api/admin/recipes/route";
 import {
   GET as getRecipe,
   PUT as putRecipe,
   DELETE as deleteRecipe,
 } from "@/app/api/admin/recipes/[id]/route";
-import { GET as listIngredients } from "@/app/api/admin/ingredients/route";
+import { GET as listIngredients, POST as creerIngredient } from "@/app/api/admin/ingredients/route";
 import { DELETE as deleteIngredient } from "@/app/api/admin/ingredients/[id]/route";
 import { GET as listPrices } from "@/app/api/admin/prices/route";
 import { GET as listStores } from "@/app/api/admin/stores/route";
@@ -146,7 +148,65 @@ describe("GET /api/admin/ingredients", () => {
   });
 });
 
+describe("POST /api/admin/ingredients", () => {
+  it("crée l'ingrédient et son unité du marché, qui devient son unité d'achat", async () => {
+    prisma.ingredient.create.mockResolvedValue({ id: UUID });
+    prisma.marketUnit.create.mockResolvedValue({ id: "tas" });
+    prisma.ingredient.update.mockResolvedValue({ id: UUID, name: "Igname" });
+    const corps = {
+      name: "Igname",
+      category: "féculent",
+      unite: { label: "tas", gramsEquivalent: 800 },
+    };
+    const r = await creerIngredient(jsonReq(corps, "POST"));
+    expect(r.status).toBe(201);
+    expect(prisma.marketUnit.create).toHaveBeenCalledWith({
+      data: { label: "tas", gramsEquivalent: 800, ingredientId: UUID },
+    });
+    expect(prisma.ingredient.update.mock.lastCall?.[0].data).toEqual({ defaultUnitId: "tas" });
+  });
+});
+
+describe("POST /api/admin/recipes", () => {
+  const corps = {
+    title: "Foutou banane",
+    cuisine: "ivoirienne",
+    mealTypes: ["lunch"],
+    prepMinutes: 10,
+    cookMinutes: 40,
+    needsCooking: true,
+    servings: 4,
+    difficulty: 2,
+    steps: [{ text: "Cuire puis piler.", minutes: 50 }],
+  };
+
+  it("refuse une recette sans ingrédient : elle échapperait au filtre des allergies", async () => {
+    prisma.recipe.create.mockClear();
+    const r = await creerRecette(jsonReq({ ...corps, ingredients: [] }, "POST"));
+    expect(r.status).toBe(400);
+    expect(prisma.recipe.create).not.toHaveBeenCalled();
+  });
+
+  it("crée une recette en attente de validation", async () => {
+    prisma.recipe.create.mockResolvedValue({ id: UUID });
+    const ingredients = [{ ingredientId: UUID, unitId: UUID, quantity: 2 }];
+    const r = await creerRecette(jsonReq({ ...corps, ingredients }, "POST"));
+    expect(r.status).toBe(201);
+    expect(prisma.recipe.create.mock.lastCall?.[0].data.validated).toBe(false);
+  });
+});
+
 describe("DELETE /api/admin/ingredients/[id]", () => {
+  it("explique qu'un ingrédient utilisé ne peut pas être supprimé (400)", async () => {
+    prisma.ingredient.findUnique.mockResolvedValue({ id: UUID });
+    prisma.ingredient.delete.mockRejectedValueOnce(
+      Object.assign(new Error("FK"), { code: "P2003" }),
+    );
+    const r = await deleteIngredient(req(), params(UUID));
+    expect(r.status).toBe(400);
+    expect((await r.json()).error.message).toMatch(/encore utilisé/);
+  });
+
   it("supprime un ingrédient existant", async () => {
     prisma.ingredient.findUnique.mockResolvedValue({ id: UUID });
     prisma.ingredient.delete.mockResolvedValue({ id: UUID });

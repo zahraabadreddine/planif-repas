@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { messageErreur } from "@/lib/admin/erreur";
+import { FormulairePrix } from "./formulaire";
 import { PageHeader } from "@/components/titre-page";
 import { fcfa, cx } from "@/lib/format";
+import { LIEUX } from "@/lib/libelles";
 
 type Prix = {
   id: string;
@@ -80,12 +83,19 @@ export default function AdminPrixPage() {
   async function supprimer(id: string) {
     if (!confirm("Supprimer ce prix ?")) return;
     const r = await fetch(`/api/admin/prices/${id}`, { method: "DELETE" });
-    if (r.ok) setItems((prev) => prev.filter((x) => x.id !== id));
+    if (r.ok) {
+      setErreur("");
+      setItems((prev) => prev.filter((x) => x.id !== id));
+      return;
+    }
+    setErreur(await messageErreur(r));
   }
 
   return (
     <>
       <PageHeader overline="Administration" title="Prix" />
+
+      <FormulairePrix onAjout={(cree: Prix) => setItems((prev) => [cree, ...prev])} />
 
       <p className="mt-1 text-sm text-cacao">
         {chargement ? "Chargement…" : `${items.length} prix enregistré${items.length > 1 ? "s" : ""}`}
@@ -112,7 +122,7 @@ export default function AdminPrixPage() {
                   {p.ingredient.name}
                 </p>
                 <p className="mt-0.5 text-sm text-cacao md:text-base">
-                  {p.placeType} · {p.city}
+                  {LIEUX[p.placeType] ?? p.placeType} · {p.city}
                   {p.store && ` · ${p.store.name}`}
                   {" · "}
                   {new Date(p.observedAt).toLocaleDateString("fr-FR")}

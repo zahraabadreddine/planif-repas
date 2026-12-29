@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ROLES } from "@/lib/libelles";
 import { PageHeader } from "@/components/titre-page";
 import { cx } from "@/lib/format";
 
@@ -86,7 +87,7 @@ export default function AdminUtilisateursPage() {
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase md:text-xs ${ROLE_BADGE[u.role] ?? "bg-sable text-cacao"}`}
                   >
-                    {u.role}
+                    {ROLES[u.role] ?? u.role}
                   </span>
                 </div>
                 <p className="mt-0.5 text-sm text-cacao md:text-base">

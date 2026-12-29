@@ -39,6 +39,23 @@ export const recetteSchema = z.object({
     .optional(),
 });
 
+/** Une recette sans ingrédient échapperait au filtre des allergies : elle est refusée. */
+export const recetteCreationSchema = recetteSchema.extend({
+  ingredients: z
+    .array(
+      z.object({
+        ingredientId: z.uuid({ error: "Choisis chaque ingrédient." }),
+        unitId: z.uuid({ error: "Choisis chaque unité." }),
+        quantity: z
+          .number({ error: "Indique chaque quantité." })
+          .positive("Chaque quantité doit être positive."),
+        optional: z.boolean().default(false),
+      }),
+    )
+    .min(1, "Ajoute au moins un ingrédient."),
+  steps: z.array(etape).min(1, "Ajoute au moins une étape."),
+});
+
 export type RecetteAdmin = z.infer<typeof recetteSchema>;
 
 export const recetteUpdateSchema = recetteSchema.partial();
@@ -57,6 +74,20 @@ export const ingredientSchema = z.object({
     .default({}),
   seasonalMonths: z.array(z.number().int().min(1).max(12)).default([]),
   storageTip: z.string().trim().max(200).nullable().default(null),
+});
+
+/** À la création, l'unité du marché propre à l'ingrédient (tas, sachet…) devient son unité d'achat. */
+export const ingredientCreationSchema = ingredientSchema.extend({
+  unite: z
+    .object({
+      label: z.string().trim().min(1, "Indique l'unité (tas, sachet…).").max(40),
+      gramsEquivalent: z
+        .number({ error: "Indique le poids de l'unité." })
+        .positive("Le poids doit être positif.")
+        .max(100_000, "Ce poids est trop grand."),
+    })
+    .nullable()
+    .default(null),
 });
 
 export type IngredientAdmin = z.infer<typeof ingredientSchema>;
