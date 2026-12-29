@@ -44,11 +44,23 @@ export async function DELETE(
     const existant = await prisma.driver.findUnique({ where: { id } });
     if (!existant) throw new ErreurApi("INTROUVABLE");
 
-    await prisma.driver.delete({ where: { id } });
-    await prisma.user.update({
-      where: { id: existant.userId },
-      data: { role: "user" },
+    const enCours = await prisma.deliveryOrder.count({
+      where: { driverId: id, status: { in: ["confirmed", "delivering"] } },
     });
+    if (enCours > 0) {
+      throw new ErreurApi(
+        "DONNEESINVALIDES",
+        "Ce chauffeur a une livraison en cours. Réassigne-la avant de le supprimer.",
+      );
+    }
+
+    await prisma.$transaction([
+      prisma.driver.delete({ where: { id } }),
+      prisma.user.update({
+        where: { id: existant.userId },
+        data: { role: "user" },
+      }),
+    ]);
 
     return NextResponse.json({ ok: true });
   } catch (erreur) {

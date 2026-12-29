@@ -45,10 +45,23 @@ export async function assignerChauffeurAutomatique(commandeId: string) {
 
   if (count === 0) return null;
 
-  await prisma.deliveryOrder.update({
-    where: { id: commandeId },
+  // Le filtre sur le statut évite de ressusciter une commande annulée entre-temps
+  const { count: assignee } = await prisma.deliveryOrder.updateMany({
+    where: {
+      id: commandeId,
+      driverId: null,
+      status: { in: ["pending", "confirmed"] },
+    },
     data: { driverId: chauffeur.id, status: "confirmed" },
   });
+
+  if (assignee === 0) {
+    await prisma.driver.updateMany({
+      where: { id: chauffeur.id, status: "busy" },
+      data: { status: "available" },
+    });
+    return null;
+  }
 
   return chauffeur;
 }
