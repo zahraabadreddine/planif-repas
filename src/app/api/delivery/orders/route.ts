@@ -3,21 +3,27 @@ import { z } from "zod";
 import { exigerEcriture, exigerSession } from "@/lib/auth/garde";
 import { gererErreur, ErreurApi } from "@/lib/erreurs";
 import { prisma } from "@/lib/db";
+import { QUANTITEMAX } from "@/lib/validation/stock";
 import { assignerChauffeurAutomatique } from "@/lib/assignation-chauffeur";
 import { crediterStockLivraison } from "@/lib/delivery/crediter-stock";
 
 const schemaCommande = z
   .object({
-    deliveryPointId: z.string().min(1),
+    deliveryPointId: z.uuid({ error: "Choisis un point de vente." }),
     type: z.enum(["delivery", "pickup"]),
     paymentMethod: z.enum(["cash", "wave", "orange_money"]).default("cash"),
     address: z.string().trim().max(200).optional(),
     items: z
       .array(
         z.object({
-          ingredientId: z.string().min(1),
-          unitId: z.string().min(1),
-          quantity: z.number().positive(),
+          ingredientId: z.uuid({ error: "Choisis un produit." }),
+          unitId: z.uuid({ error: "Choisis une unité." }),
+          // Les points de vente vendent des unités entières (1 kg, 2 tas)
+          quantity: z
+            .number()
+            .int({ error: "La quantité doit être entière." })
+            .min(1, { error: "La quantité doit être positive." })
+            .max(QUANTITEMAX, { error: `${QUANTITEMAX} au maximum : vérifie la quantité.` }),
         }),
       )
       .min(1),

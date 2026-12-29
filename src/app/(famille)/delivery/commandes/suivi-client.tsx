@@ -19,6 +19,7 @@ type Commande = {
   id: string;
   status: "pending" | "confirmed" | "delivering" | "delivered" | "received" | "cancelled";
   type: "delivery" | "pickup";
+  adresse: string | null;
   totalFcfa: number;
   deliveryFeeFcfa: number;
   createdAt: string;
@@ -240,6 +241,8 @@ export function SuiviClient({ commandes }: Props) {
 
 const ACTIONS: Record<string, { label: string; next: string }[]> = {
   pending: [{ label: "Annuler", next: "cancelled" }],
+  // Le serveur l'accepte tant que le chauffeur n'est pas parti avec la commande
+  confirmed: [{ label: "Annuler", next: "cancelled" }],
   delivered: [{ label: "Bien reçu !", next: "received" }],
 };
 
@@ -305,6 +308,9 @@ function CommandeCard({
 
       {ouvert && (
         <div className="mt-3 border-t border-sable pt-3">
+          {c.type === "delivery" && c.adresse && (
+            <p className="mb-1.5 text-sm font-bold text-foret">Livraison : {c.adresse}</p>
+          )}
           <p className="text-xs text-canard">{c.point.address}</p>
           {c.point.phone && <p className="mt-0.5 text-xs text-cacao">Tél : {c.point.phone}</p>}
 
@@ -315,7 +321,7 @@ function CommandeCard({
                 <span className="text-foret">
                   {item.name} — {item.quantity} {item.unit}
                 </span>
-                <span className="font-bold text-cacao">{fcfa(item.priceFcfa * item.quantity)}</span>
+                <span className="font-bold text-cacao">{fcfa(item.priceFcfa)}</span>
               </div>
             ))}
           </div>
@@ -344,7 +350,7 @@ function CommandeCard({
                 disabled={enChargement}
                 onClick={() => onAction(c.id, action.next)}
                 className={cx(
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-[10px_14px_12px_8px] px-3 py-2 text-sm font-bold transition-colors disabled:opacity-50",
+                  "flex flex-1 items-center justify-center gap-1.5 rounded-[10px_14px_12px_8px] px-3 min-h-11 text-sm font-bold transition-colors disabled:opacity-50",
                   isCancel
                     ? "bg-carmin/10 text-carmin"
                     : "bg-palme text-creme",
