@@ -9,7 +9,7 @@
 1. **Filtres durs** : recettes validées ; aucun allergène ni régime strict d'un membre ; équipement disponible (gaz, four…) ; temps compatible avec les horaires du jour.
 2. **Score** : coût par portion par rapport au budget, saison, usage des produits `useSoon`, variété (pénalité si servie dans les 14 derniers jours ou ingrédient principal déjà présent dans la semaine), notes de départ, préférences apprises actives. Les poids sont des constantes nommées dans `score.ts`.
 3. **Composition** : Claude reçoit les 30 meilleures recettes avec leur coût calculé, choisit un repas par créneau, prévoit les restes et rédige l'explication.
-4. **Vérification** : aucun allergène, coût total inférieur ou égal au budget, temps respecté chaque jour, aucune recette deux fois dans la semaine, restes cohérents.
+4. **Vérification** : aucun allergène, coût total inférieur ou égal au budget, temps respecté chaque jour, aucune recette deux fois dans la semaine (sauf un plat choisi en mode urgence), restes cohérents.
 5. **Échec** : Claude recompose avec la raison, deux fois au maximum ; ensuite, le code compose seul à partir des meilleurs scores.
 6. **Résultat** : menu `draft` avec explication ; à la validation, il devient `active` et la liste de courses est générée.
 
@@ -66,6 +66,7 @@ Sans aucun relevé récent, on utilise l'estimation la plus récente de l'équip
    - Un repas de fête n'est jamais remplacé.
 2. 2 ou 3 options classées par rapidité. Si aucune : solution de secours honnête.
 3. Après le choix : le plat rapide est servi ce soir et **chaque dîner suivant glisse d'un jour** (le repas prévu ce soir passe au lendemain). Le dernier dîner de la semaine sort du menu (ses ingrédients restent en stock), sauf si l'avant-dernier soir était cuisiné en double : son plat est alors mangé au dernier midi, à la place de son reste, et le dernier dîner est gardé. Les restes suivent leur dîner.
+   - Le plat choisi peut déjà être au menu un autre jour : ce qui est faisable tout de suite prime sur la variété. Cette recette reste ensuite acceptée deux fois, pour que la semaine soit toujours modifiable.
 4. La semaine décalée est revérifiée (allergies, 60 min maximum un soir de semaine, restes, budget). Si elle ne passe pas, seul le dîner de ce soir est remplacé, avec un message qui le dit.
 
 ### Réorganisation du menu par la famille (EF-07)
@@ -78,6 +79,12 @@ Sans aucun relevé récent, on utilise l'estimation la plus récente de l'équip
 ### Apprentissage
 
 Quand une tendance se confirme (par exemple un plat noté 1 deux fois), `rememberPreference` enregistre une préférence avec une explication lisible. Elle est utilisée dans le score tant qu'elle est active.
+
+### Dépenses (`src/lib/depenses/calcul.ts`)
+
+- Total = achats au marché + commandes Delivery. Une commande annulée n'est jamais comptée.
+- Le prix payé n'est pas saisi : un achat est estimé au meilleur prix, comme sur la liste de courses, et affiché avec « ≈ ». Un article décoché annule son achat ; un achat sans prix connu est signalé, jamais inventé.
+- Les produits livrés sont comptés avec leur commande, pas une seconde fois comme achats.
 
 ### Partage WhatsApp
 
