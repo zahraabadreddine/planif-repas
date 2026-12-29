@@ -102,6 +102,7 @@ export function DeliveryClient({ points }: Props) {
   const [isPending, startTransition] = useTransition();
   const [commandeOk, setCommandeOk] = useState<string | null>(null);
   const [erreurCommande, setErreurCommande] = useState<string | null>(null);
+  const [adresse, setAdresse] = useState("");
 
   const panierActif = useMemo(
     () => (pointSelectionne ? panierParPoint[pointSelectionne] : undefined) ?? {} as Record<string, number>,
@@ -113,6 +114,11 @@ export function DeliveryClient({ points }: Props) {
   const commander = useCallback(async () => {
     if (!pointActif || nbArticles === 0) return;
     setErreurCommande(null);
+    const adresseNette = adresse.trim();
+    if (choixLivraison === "delivery" && adresseNette.length < 5) {
+      setErreurCommande("Indique l'adresse de livraison.");
+      return;
+    }
     const items = Object.entries(panierActif).map(([ingredientId, qty]) => {
       const p = pointActif.produits.find((pr) => pr.ingredientId === ingredientId)!;
       return { ingredientId, unitId: p.unitId, quantity: qty };
@@ -126,12 +132,13 @@ export function DeliveryClient({ points }: Props) {
           deliveryPointId: pointActif.id,
           type: choixLivraison,
           paymentMethod: "cash",
+          ...(choixLivraison === "delivery" ? { address: adresseNette } : {}),
           items,
         }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message ?? "Erreur lors de la commande");
+        throw new Error(data?.error?.message ?? "Erreur lors de la commande");
       }
       const data = await res.json();
       setCommandeOk(data.id);
@@ -143,7 +150,7 @@ export function DeliveryClient({ points }: Props) {
     } catch (e) {
       setErreurCommande(e instanceof Error ? e.message : "Erreur inconnue");
     }
-  }, [pointActif, panierActif, nbArticles, choixLivraison]);
+  }, [pointActif, panierActif, nbArticles, choixLivraison, adresse]);
 
   const totalPanier = useMemo(() => {
     if (!pointActif) return 0;
@@ -325,9 +332,24 @@ export function DeliveryClient({ points }: Props) {
             </div>
 
             {choixLivraison === "delivery" && (
-              <p className="mt-2 text-center font-hand text-sm text-cacao">
-                Frais de livraison : {fcfa(pointActif.deliveryFeeFcfa)}
-              </p>
+              <>
+                <p className="mt-2 text-center font-hand text-sm text-cacao">
+                  Frais de livraison : {fcfa(pointActif.deliveryFeeFcfa)}
+                </p>
+                <label className="mt-3 block text-sm font-bold text-puce" htmlFor="adresse-livraison">
+                  Adresse de livraison
+                </label>
+                <input
+                  id="adresse-livraison"
+                  type="text"
+                  value={adresse}
+                  onChange={(e) => setAdresse(e.target.value)}
+                  maxLength={200}
+                  autoComplete="street-address"
+                  placeholder="Quartier, rue, repère"
+                  className="mt-1 h-11 w-full rounded-[10px_14px_12px_8px] bg-sable/60 px-3 text-sm text-foret outline-none ring-1 ring-cacao/20 focus:ring-palme"
+                />
+              </>
             )}
 
             {/* Produits disponibles */}
