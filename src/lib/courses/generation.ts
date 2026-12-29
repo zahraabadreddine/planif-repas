@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import type { SessionVerifiee } from "@/lib/auth/garde";
 import { ErreurApi } from "@/lib/erreurs";
 import { VILLE } from "@/lib/catalogue/recettes";
+import { lundiCourant, menuCourant } from "@/lib/planificateur/semaines";
 import { listeDeCourses, type IngredientPourListe } from "./liste";
 import { ajouterDepuisListe, retirerDepuisListe, type Conservation } from "@/lib/stock/achat-liste";
 
@@ -230,14 +231,20 @@ export async function lireListe(session: SessionVerifiee, id: string): Promise<L
 
 export type ListeDuMenuActif = { menuId: string; liste: ListeEnregistree | null };
 
-/** Menu actif le plus récent du foyer de la session et sa liste ; null sans menu validé. */
+/**
+ * Menu validé du foyer de la session et sa liste : celui de la semaine en cours,
+ * sinon le prochain à venir, sinon le plus récent du passé ; null sans menu validé.
+ */
 export async function listeDuMenuActif(session: SessionVerifiee): Promise<ListeDuMenuActif | null> {
   if (!session.householdId) return null;
-  const menu = await prisma.mealPlan.findFirst({
+  const menus = await prisma.mealPlan.findMany({
     where: { householdId: session.householdId, status: "active" },
-    orderBy: { weekStart: "desc" },
     include: { shoppingList: { include: avecArticles } },
   });
+  const menu = menuCourant(
+    menus.map((m) => ({ ...m, weekStart: m.weekStart.toISOString().slice(0, 10) })),
+    lundiCourant(),
+  );
   if (!menu) return null;
   return { menuId: menu.id, liste: menu.shoppingList ? versListe(menu.shoppingList) : null };
 }

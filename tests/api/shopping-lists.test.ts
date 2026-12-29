@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErreurApi } from "@/lib/erreurs";
 
 const { mealPlan, stockItem, shoppingList, shoppingListItem, exigerSession } = vi.hoisted(() => ({
-  mealPlan: { findFirst: vi.fn() },
+  mealPlan: { findFirst: vi.fn(), findMany: vi.fn() },
   stockItem: { findMany: vi.fn() },
   shoppingList: { deleteMany: vi.fn(), create: vi.fn(), findFirst: vi.fn() },
   shoppingListItem: { updateMany: vi.fn(), findFirst: vi.fn() },
@@ -346,27 +346,44 @@ describe("PATCH /api/shopping-lists/:id/items/:itemId", () => {
 });
 
 describe("listeDuMenuActif (page Courses)", () => {
-  it("renvoie null sans foyer, sans lire la base", async () => {
-    expect(await listeDuMenuActif({ ...SESSION, householdId: null } as never)).toBeNull();
-    expect(mealPlan.findFirst).not.toHaveBeenCalled();
+  const menuActif = (id: string, weekStart: string, shoppingList: unknown = null) => ({
+    id,
+    weekStart: new Date(`${weekStart}T00:00:00.000Z`),
+    status: "active",
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    shoppingList,
   });
 
-  it("cherche le menu actif du foyer de la session", async () => {
-    mealPlan.findFirst.mockResolvedValue(null);
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-30T10:00:00.000Z")); // semaine du lundi 2026-12-28
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("renvoie null sans foyer, sans lire la base", async () => {
+    expect(await listeDuMenuActif({ ...SESSION, householdId: null } as never)).toBeNull();
+    expect(mealPlan.findMany).not.toHaveBeenCalled();
+  });
+
+  it("cherche les menus actifs du foyer de la session", async () => {
+    mealPlan.findMany.mockResolvedValue([]);
     expect(await listeDuMenuActif(SESSION as never)).toBeNull();
-    expect(mealPlan.findFirst.mock.calls[0][0].where).toEqual({
+    expect(mealPlan.findMany.mock.calls[0][0].where).toEqual({
       householdId: "f1",
       status: "active",
     });
   });
 
   it("renvoie le menu sans liste quand elle n'est pas encore préparée", async () => {
-    mealPlan.findFirst.mockResolvedValue({ id: MENU, shoppingList: null });
+    mealPlan.findMany.mockResolvedValue([menuActif(MENU, "2026-12-28")]);
     expect(await listeDuMenuActif(SESSION as never)).toEqual({ menuId: MENU, liste: null });
   });
 
   it("renvoie la liste du menu actif avec ce qu'il reste à dépenser", async () => {
-    mealPlan.findFirst.mockResolvedValue({ id: MENU, shoppingList: listeLue });
+    mealPlan.findMany.mockResolvedValue([menuActif(MENU, "2026-12-28", listeLue)]);
     const actif = await listeDuMenuActif(SESSION as never);
     expect(actif?.menuId).toBe(MENU);
     expect(actif?.liste?.remainingFcfa).toBe(500);
@@ -375,5 +392,23 @@ describe("listeDuMenuActif (page Courses)", () => {
       unit: "tas",
       checked: false,
     });
+  });
+
+  it("prend le menu de la semaine en cours, pas le plus récent validé", async () => {
+    mealPlan.findMany.mockResolvedValue([
+      menuActif("prochain", "2027-01-04"),
+      menuActif("courant", "2026-12-28"),
+      menuActif("passe", "2026-12-21"),
+    ]);
+    expect((await listeDuMenuActif(SESSION as never))?.menuId).toBe("courant");
+  });
+
+  it("retombe sur le prochain menu à venir sans menu de la semaine", async () => {
+    mealPlan.findMany.mockResolvedValue([
+      menuActif("passe", "2026-12-21"),
+      menuActif("lointain", "2027-01-18"),
+      menuActif("prochain", "2027-01-04"),
+    ]);
+    expect((await listeDuMenuActif(SESSION as never))?.menuId).toBe("prochain");
   });
 });
