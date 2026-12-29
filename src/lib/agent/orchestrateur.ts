@@ -334,6 +334,15 @@ export function construireMessagesApi(
 
 // --- Boucle réelle (API Anthropic) ---
 
+/** La cause d'une panne de l'IA (clé, crédit, modèle), pour l'équipe : jamais la clé ni les messages. */
+function journaliserPanneIA(erreur: unknown) {
+  if (erreur instanceof Anthropic.APIError) {
+    console.error(`API Claude indisponible : ${erreur.message.slice(0, 300)}`);
+    return;
+  }
+  console.error("API Claude indisponible :", erreur instanceof Error ? erreur.name : "inconnue");
+}
+
 async function boucleReelle(
   session: SessionVerifiee,
   conversationId: string,
@@ -359,7 +368,7 @@ async function boucleReelle(
         tools: outils,
         messages: messagesCourants,
       });
-    } catch {
+    } catch (erreur) {
       if (tour === 0) {
         try {
           reponse = await client.messages.create({
@@ -370,10 +379,12 @@ async function boucleReelle(
             tools: outils,
             messages: messagesCourants,
           });
-        } catch {
+        } catch (secondeErreur) {
+          journaliserPanneIA(secondeErreur);
           throw new ErreurApi("ERREURSERVEUR", "L'assistant est momentanément indisponible.");
         }
       } else {
+        journaliserPanneIA(erreur);
         throw new ErreurApi("ERREURSERVEUR", "L'assistant est momentanément indisponible.");
       }
     }
@@ -456,7 +467,7 @@ async function boucleReelleStream(
       });
 
       reponse = await stream.finalMessage();
-    } catch {
+    } catch (erreur) {
       if (tour === 0) {
         try {
           const stream = client.messages.stream({
@@ -472,10 +483,12 @@ async function boucleReelleStream(
             flux.ajouter(delta);
           });
           reponse = await stream.finalMessage();
-        } catch {
+        } catch (secondeErreur) {
+          journaliserPanneIA(secondeErreur);
           throw new ErreurApi("ERREURSERVEUR", "L'assistant est momentanément indisponible.");
         }
       } else {
+        journaliserPanneIA(erreur);
         throw new ErreurApi("ERREURSERVEUR", "L'assistant est momentanément indisponible.");
       }
     }
