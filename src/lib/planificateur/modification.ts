@@ -186,6 +186,18 @@ function coutHorsSemaine(
     .filter(estHorsSemaine)
     .reduce((total, r) => total + (couts.get(r.recipeId) ?? 0) * r.servings, 0);
 }
+
+/**
+ * Recettes déjà cuisinées plusieurs fois dans la semaine (un plat d'urgence, par exemple).
+ * Elles restent acceptées, sinon plus aucun repas de cette semaine ne pourrait être modifié.
+ */
+export function recettesRepetees(
+  repas: { recipeId: string; leftoverFromId: string | null }[],
+): Set<string> {
+  const cuisinees = repas.filter((r) => r.leftoverFromId === null).map((r) => r.recipeId);
+  return new Set(cuisinees.filter((id, indice) => cuisinees.indexOf(id) !== indice));
+}
+
 const PETITDEJEUNER =
   "Un petit déjeuner ne se déplace pas et garde ses portions : tu peux changer sa recette.";
 
@@ -193,6 +205,8 @@ export async function remplacerRepas(
   session: SessionVerifiee,
   repasId: string,
   recetteId: string,
+  // Mode urgence : le plat choisi peut déjà être au menu un autre jour
+  options: { repetitionAcceptee?: boolean } = {},
 ): Promise<RepasRemplace> {
   const householdId = exigerFoyer(session);
   const cible = await prisma.plannedMeal.findFirst({
@@ -257,8 +271,11 @@ export async function remplacerRepas(
     plan.weekStart,
   );
   // Des portions ont pu être changées par la famille (invités) : elles restent acceptées
+  const repetitionsAcceptees = recettesRepetees(repas);
+  if (options.repetitionAcceptee) repetitionsAcceptees.add(recetteId);
   const problemes = verifierMenu(menu, candidates, restrictions, parametres, {
     portionsLibres: true,
+    repetitionsAcceptees,
   });
   if (problemes.length > 0) {
     const code = codeApi(problemes.map((p) => p.code));
@@ -425,6 +442,7 @@ async function chargerPourModifier(session: SessionVerifiee, plan: PlanAModifier
     restrictions: restrictionsDuFoyer(membres),
     equipement: contexte.equipement,
     parametres,
+    repetitionsAcceptees: recettesRepetees(plan.meals),
   };
 }
 
@@ -443,6 +461,7 @@ function verifierSemaine(places: RepasPlace[], verif: Verification): { totalFcfa
   const menu = versMenuVerifiable(places, (id) => couts.get(id) ?? 0);
   const problemes = verifierMenu(menu, verif.candidates, verif.restrictions, verif.parametres, {
     portionsLibres: true,
+    repetitionsAcceptees: verif.repetitionsAcceptees,
   });
   if (problemes.length > 0) throw erreurDeVerification(problemes);
   return { totalFcfa: menu.totalFcfa + verif.horsSemaineFcfa };
@@ -614,6 +633,8 @@ export async function reorganiserUrgence(
   const feteApres = actif.meals.some((m) => estPlatDeFete(m) && m.date.getTime() > aujourdhui);
   const verif = await chargerPourModifier(session, plan);
   verifierPlatRapide(verif, recetteRapideId, "dinner");
+  // Un plat faisable tout de suite prime sur la variété, même s'il est au menu un autre jour
+  verif.repetitionsAcceptees.add(recetteRapideId);
 
   const avant = versPlaces(plan);
   try {
@@ -638,7 +659,7 @@ export async function reorganiserUrgence(
     if (!(erreur instanceof ErreurApi) || erreur.code !== "REPASINCOMPATIBLE") throw erreur;
     // La semaine ne peut pas glisser : on remplace seulement le dîner de ce soir
     return {
-      ...(await remplacerRepas(session, ceSoir.id, recetteRapideId)),
+      ...(await remplacerRepas(session, ceSoir.id, recetteRapideId, { repetitionAcceptee: true })),
       ancienneRecette,
       decale: false,
       message: `« ${ancienneRecette} » ne peut pas être décalé à demain : il est remplacé ce soir.`,
@@ -723,6 +744,7 @@ async function dejeunerUrgence(
   const plan = versPlanAModifier(actif);
   const verif = await chargerPourModifier(session, plan);
   verifierPlatRapide(verif, recetteRapideId, "lunch");
+  verif.repetitionsAcceptees.add(recetteRapideId);
 
   const avant = versPlaces(plan);
   try {
@@ -751,7 +773,7 @@ async function dejeunerUrgence(
     if (!(erreur instanceof ErreurApi) || erreur.code !== "REPASINCOMPATIBLE") throw erreur;
     // La semaine ne peut pas glisser : on remplace seulement le déjeuner de ce midi
     return {
-      ...(await remplacerRepas(session, ceMidi.id, recetteRapideId)),
+      ...(await remplacerRepas(session, ceMidi.id, recetteRapideId, { repetitionAcceptee: true })),
       ancienneRecette,
       decale: false,
       message: `« ${ancienneRecette} » ne peut pas être décalé : il est remplacé ce midi.`,

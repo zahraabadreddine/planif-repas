@@ -36,7 +36,11 @@ export type Probleme = { code: CodeProbleme; message: string };
  * plus ou moins que le foyer, et un dîner en double couvre ses portions et celles de son reste.
  * Sans cette option, les portions doivent être celles composées par le code.
  */
-export type OptionsVerification = { portionsLibres?: boolean };
+export type OptionsVerification = {
+  portionsLibres?: boolean;
+  // Recettes que la famille a choisi de cuisiner deux fois dans la semaine (mode urgence)
+  repetitionsAcceptees?: ReadonlySet<string>;
+};
 
 const SLOTS: RepasCompose["slot"][] = ["lunch", "dinner"];
 
@@ -203,7 +207,7 @@ export function verifierMenu(
       problemes.push(...verifierReste(menu, repas, parametres.personnes, options));
       return;
     }
-    if (cuisinees.has(repas.recetteId)) {
+    if (cuisinees.has(repas.recetteId) && !options.repetitionsAcceptees?.has(repas.recetteId)) {
       problemes.push({
         code: "RECETTEREPETEE",
         message: `La recette du ${nomCreneau(repas)} est déjà au menu.`,

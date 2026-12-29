@@ -7,6 +7,7 @@ import {
   versMenuVerifiable,
   type RepasPlace,
 } from "@/lib/planificateur/reorganisation";
+import { recettesRepetees } from "@/lib/planificateur/modification";
 import { verifierMenu, type RecetteAVerifier } from "@/lib/planificateur/verification";
 
 // Semaine du lundi 26 octobre 2026, foyer de 4 personnes, 100 FCFA la portion.
@@ -186,6 +187,35 @@ describe("mode urgence : les dîners glissent d'un jour", () => {
     expect(problemes(repas, [...catalogue(recette("rD2", 90)), recette("rapide", 15)])).toContain(
       "TEMPSDEPASSE",
     );
+  });
+});
+
+describe("mode urgence : un plat déjà au menu un autre jour", () => {
+  const verifier = (repas: RepasPlace[], repetitionsAcceptees?: Set<string>) =>
+    verifierMenu(
+      versMenuVerifiable(repas, () => 100),
+      catalogue(),
+      [],
+      parametres,
+      { portionsLibres: true, repetitionsAcceptees },
+    ).map((p) => p.code);
+
+  it("est refusé sans l'accord de la famille, accepté avec", () => {
+    // Le plat rapide choisi mardi soir est celui de lundi midi
+    const { repas } = decalerDiners(semaine(), 1, "rL0", PERSONNES);
+    expect(verifier(repas)).toEqual(["RECETTEREPETEE"]);
+    expect(verifier(repas, new Set(["rL0"]))).toEqual([]);
+  });
+
+  it("la semaine reste modifiable après : seule cette recette peut revenir", () => {
+    const { repas } = decalerDiners(semaine(), 1, "rL0", PERSONNES);
+    expect(recettesRepetees(repas)).toEqual(new Set(["rL0"]));
+    const autre = repas.map((r) => (r.id === "L3" ? { ...r, recipeId: "rL4" } : r));
+    expect(verifier(autre, recettesRepetees(repas))).toEqual(["RECETTEREPETEE"]);
+  });
+
+  it("un plat cuisiné en double et son reste ne sont pas une répétition", () => {
+    expect(recettesRepetees(semaine([0, 2]))).toEqual(new Set());
   });
 });
 
