@@ -7,11 +7,13 @@
 ### Menu de la semaine (`src/lib/planificateur/`)
 
 1. **Filtres durs** : recettes validées ; aucun allergène ni régime strict d'un membre ; équipement disponible (gaz, four…) ; temps compatible avec les horaires du jour.
-2. **Score** : coût par portion par rapport au budget, saison, usage des produits `useSoon`, variété (pénalité si servie dans les 14 derniers jours ou ingrédient principal déjà présent dans la semaine), notes de départ, préférences apprises actives. Les poids sont des constantes nommées dans `score.ts`.
+2. **Score** : coût par portion par rapport au budget, saison, usage des produits `useSoon`, variété (pénalité si servie dans les 42 derniers jours, d'autant plus forte que c'est récent, ou ingrédient principal déjà présent dans la semaine), notes de départ, préférences apprises actives. Sans cuisine préférée, les plats ivoiriens et ouest-africains passent un peu avant. Les poids sont des constantes nommées dans `score.ts`.
 3. **Composition** : Claude reçoit les 30 meilleures recettes avec leur coût calculé, choisit un repas par créneau, prévoit les restes et rédige l'explication.
 4. **Vérification** : aucun allergène, coût total inférieur ou égal au budget, temps respecté chaque jour, aucune recette deux fois dans la semaine (sauf un plat choisi en mode urgence), restes cohérents.
 5. **Échec** : Claude recompose avec la raison, deux fois au maximum ; ensuite, le code compose seul à partir des meilleurs scores.
-6. **Résultat** : menu `draft` avec explication ; à la validation, il devient `active` et la liste de courses est générée.
+6. **Budget réel** (`panier.ts`) : le budget est comparé au prix des **courses à payer** (paquets entiers, stock déduit), le même calcul que la liste. Le code remplace les plats qui alourdissent le plus les courses jusqu'à tenir dans le budget. Si c'est impossible (placard vide, petit budget), le menu le moins cher est gardé et une note donne le dépassement. Après un changement fait par la famille, le nouveau total est affiché, en rouge s'il dépasse.
+7. **Semaine entamée** (`debut.ts`) : un menu préparé en cours de semaine commence au prochain repas, sans courses ni restes pour les jours passés.
+8. **Résultat** : menu `draft` avec explication ; à la validation, il devient `active` et la liste de courses est générée.
 
 ### Petit déjeuner (`src/lib/planificateur/petit-dejeuner.ts`)
 
@@ -66,7 +68,10 @@ Sans aucun relevé récent, on utilise l'estimation la plus récente de l'équip
    - Un repas de fête n'est jamais remplacé.
 2. 2 ou 3 options classées par rapidité. Si aucune : solution de secours honnête.
 3. Après le choix : le plat rapide est servi ce soir et **chaque dîner suivant glisse d'un jour** (le repas prévu ce soir passe au lendemain). Le dernier dîner de la semaine sort du menu (ses ingrédients restent en stock), sauf si l'avant-dernier soir était cuisiné en double : son plat est alors mangé au dernier midi, à la place de son reste, et le dernier dîner est gardé. Les restes suivent leur dîner.
-   - Le plat choisi peut déjà être au menu un autre jour : ce qui est faisable tout de suite prime sur la variété. Cette recette reste ensuite acceptée deux fois, pour que la semaine soit toujours modifiable.
+   - S'il y a moins de 3 plats complets, l'écran montre aussi ceux auxquels il manque 1 ou 2 ingrédients, en les nommant ; ils sont ajoutés au message WhatsApp. Umi, dans le chat, ne propose que des plats complets.
+   - Le nombre de personnes choisi à l'écran filtre les plats et devient le nombre de portions du repas.
+   - Si le plat choisi est déjà prévu plus tard dans la semaine, il échange sa place avec le repas du moment.
+   - Sinon, le plat choisi peut déjà être au menu un autre jour : ce qui est faisable tout de suite prime sur la variété. Cette recette reste ensuite acceptée deux fois, pour que la semaine soit toujours modifiable.
 4. La semaine décalée est revérifiée (allergies, 60 min maximum un soir de semaine, restes, budget). Si elle ne passe pas, seul le dîner de ce soir est remplacé, avec un message qui le dit.
 
 ### Réorganisation du menu par la famille (EF-07)
