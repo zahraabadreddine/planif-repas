@@ -35,7 +35,11 @@ vi.mock("@/lib/db", () => ({ prisma }));
 vi.mock("@/lib/auth/garde", () => ({ exigerSession, exigerEcriture }));
 vi.mock("@/lib/catalogue/recettes", () => ({ chargerRecettes, lignesPourCout: () => [] }));
 // 300 FCFA par portion pour toutes les recettes : le calcul du coût est testé dans cout-recette.test.ts
-vi.mock("@/lib/catalogue/cout", () => ({ coutRecette: () => ({ parPersonneFcfa: 300 }) }));
+vi.mock("@/lib/catalogue/cout", () => ({
+  coutRecette: () => ({ parPersonneFcfa: 300 }),
+  // Le coût réel des courses est testé dans panier.test.ts
+  meilleurPrix: () => null,
+}));
 vi.mock("@/lib/foyer/membres", () => ({ listerMembres }));
 vi.mock("@/lib/courses/generation", () => ({ genererListe }));
 

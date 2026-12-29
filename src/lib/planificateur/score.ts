@@ -15,8 +15,14 @@ export const POIDS = {
 
 export type Critere = keyof typeof POIDS;
 
-/** Une recette servie dans ces derniers jours est pénalisée. */
-export const JOURSVARIETE = 14;
+/**
+ * Une recette servie dans ces derniers jours est pénalisée, d'autant plus qu'elle est récente :
+ * avec une simple limite de 14 jours, les mêmes menus revenaient toutes les 3 semaines.
+ */
+export const JOURSVARIETE = 42;
+
+/** Sans cuisine préférée, les plats d'ici passent un peu avant les autres. */
+export const CUISINESLOCALES = ["ivoirienne", "ouest-africaine"];
 
 /** Catégories qui font l'ingrédient principal d'un plat, avant les autres. */
 export const CATEGORIESPRINCIPALES = [
@@ -51,8 +57,8 @@ export type ContexteScore = {
   mois: number;
   // Ingrédients du stock à consommer vite
   aConsommerVite: Set<string>;
-  // Recettes servies pendant les JOURSVARIETE derniers jours
-  servieRecemment: Set<string>;
+  // Recettes servies pendant les JOURSVARIETE derniers jours, et depuis combien de jours
+  servieRecemment: Map<string, number>;
   notes: Map<string, Note>;
   cuisinesPreferees: string[];
 };
@@ -82,7 +88,8 @@ function critereStock(recette: RecetteANoter, contexte: ContexteScore): number {
 }
 
 function critereVariete(recette: RecetteANoter, contexte: ContexteScore): number {
-  return contexte.servieRecemment.has(recette.id) ? -1 : 0;
+  const jours = contexte.servieRecemment.get(recette.id);
+  return jours === undefined ? 0 : -borner(1 - jours / (JOURSVARIETE + 1));
 }
 
 /** « J'aime » : 1, « Bof » : 0, « Je n'aime pas » : -1, jamais goûté : 0. */
@@ -92,7 +99,9 @@ function critereNote(recette: RecetteANoter, contexte: ContexteScore): number {
 }
 
 function critereCuisine(recette: RecetteANoter, contexte: ContexteScore): number {
-  return contexte.cuisinesPreferees.includes(recette.cuisine) ? 1 : 0;
+  const cuisines =
+    contexte.cuisinesPreferees.length > 0 ? contexte.cuisinesPreferees : CUISINESLOCALES;
+  return cuisines.includes(recette.cuisine) ? 1 : 0;
 }
 
 const CRITERES: Record<Critere, (r: RecetteANoter, c: ContexteScore) => number> = {

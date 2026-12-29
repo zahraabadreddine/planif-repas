@@ -14,7 +14,7 @@ const contexte = (partiel: Partial<ContexteScore> = {}): ContexteScore => ({
   budgetParPortionFcfa: 400,
   mois: 6,
   aConsommerVite: new Set(),
-  servieRecemment: new Set(),
+  servieRecemment: new Map(),
   notes: new Map(),
   cuisinesPreferees: [],
   ...partiel,
@@ -57,8 +57,25 @@ describe("score des recettes", () => {
   });
 
   it("pénalise une recette servie récemment", () => {
-    const c = contexte({ servieRecemment: new Set(["r1"]) });
+    const c = contexte({ servieRecemment: new Map([["r1", 0]]) });
     expect(scoreRecette(recette(), c).details.variete).toBe(-1);
+  });
+
+  it("oublie peu à peu une recette déjà servie, sur six semaines", () => {
+    const variete = (jours: number) =>
+      scoreRecette(recette(), contexte({ servieRecemment: new Map([["r1", jours]]) })).details
+        .variete;
+    expect(variete(7)).toBeLessThan(variete(21));
+    expect(variete(21)).toBeLessThan(variete(42));
+    expect(variete(42)).toBeLessThan(0);
+  });
+
+  it("sans cuisine préférée, met un peu en avant les plats d'ici", () => {
+    const score = (cuisine: string, cuisinesPreferees: string[] = []) =>
+      scoreRecette(recette({ cuisine }), contexte({ cuisinesPreferees })).details.cuisine;
+    expect(score("ivoirienne")).toBe(1);
+    expect(score("libanaise")).toBe(0);
+    expect(score("ivoirienne", ["libanaise"])).toBe(0);
   });
 
   it("tient compte des notes de départ et des cuisines préférées", () => {
@@ -74,7 +91,8 @@ describe("score des recettes", () => {
   it("additionne les critères avec leurs poids", () => {
     const c = contexte({ notes: new Map([["r1", 3]]), aConsommerVite: new Set(["riz"]) });
     expect(scoreRecette(recette({ coutParPortionFcfa: 200 }), c).total).toBe(
-      POIDS.budget * 0.5 + POIDS.stock + POIDS.note,
+      // Sans cuisine préférée, un plat ivoirien compte comme un plat d'ici
+      POIDS.budget * 0.5 + POIDS.stock + POIDS.note + POIDS.cuisine,
     );
   });
 

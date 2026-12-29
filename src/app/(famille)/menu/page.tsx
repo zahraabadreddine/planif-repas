@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { HandNote } from "@/components/main-levee";
 import { prisma } from "@/lib/db";
-import { lireMenuDeLaSemaine } from "@/lib/planificateur/generation";
+import type { SessionVerifiee } from "@/lib/auth/garde";
+import { estimerCourses } from "@/lib/courses/generation";
+import { lireMenuDeLaSemaine, type MenuEnregistre } from "@/lib/planificateur/generation";
 import {
   dateValide,
   lundiCourant,
@@ -17,6 +19,16 @@ import { NavigationSemaines } from "./navigation-semaines";
 
 // Page menu (EF-06) : le calendrier se parcourt semaine par semaine (/menu?semaine=AAAA-MM-JJ).
 // Le foyer vient toujours de la session : la date choisie ne donne accès qu'aux menus du foyer.
+
+/** Total de la liste d'un menu validé ; pour un brouillon, ce que ses courses coûteront. */
+async function coutDesCourses(session: SessionVerifiee, menu: MenuEnregistre): Promise<number> {
+  if (menu.status === "draft") return estimerCourses(session, menu.id);
+  const liste = await prisma.shoppingList.findFirst({
+    where: { mealPlanId: menu.id, householdId: session.householdId! },
+    select: { estimatedTotalFcfa: true },
+  });
+  return liste?.estimatedTotalFcfa ?? menu.estimatedCostFcfa;
+}
 
 type Props = { searchParams: Promise<{ semaine?: string | string[] }> };
 
@@ -83,10 +95,13 @@ export default async function MenuPage({ searchParams }: Props) {
     );
   }
 
-  const foyer = await prisma.household.findUnique({
-    where: { id: session.householdId! },
-    select: { weeklyBudgetFcfa: true },
-  });
+  const [foyer, coursesFcfa] = await Promise.all([
+    prisma.household.findUnique({
+      where: { id: session.householdId! },
+      select: { weeklyBudgetFcfa: true },
+    }),
+    coutDesCourses(session, menu),
+  ]);
 
   return (
     <MenuInteractif
@@ -94,6 +109,7 @@ export default async function MenuPage({ searchParams }: Props) {
       key={menu.id}
       menu={menu}
       weeklyBudgetFcfa={foyer?.weeklyBudgetFcfa ?? 0}
+      coursesFcfa={coursesFcfa}
       // Une semaine passée est un souvenir : on ne change plus ses repas
       peutModifier={peutEcrire && !passee}
       peutCuisiner={peutEcrire}

@@ -22,6 +22,8 @@ import { CATEGORIESPLAT } from "@/lib/validation/plat-foyer";
 type Props = {
   menu: MenuEnregistre;
   weeklyBudgetFcfa: number;
+  // Ce que la famille paiera : des paquets entiers, stock déduit
+  coursesFcfa: number;
   peutModifier: boolean;
   // « C'est cuisiné » reste possible sur une semaine passée (un dîner de dimanche oublié)
   peutCuisiner: boolean;
@@ -116,6 +118,7 @@ function aujourdhui(): string {
 export function MenuInteractif({
   menu,
   weeklyBudgetFcfa,
+  coursesFcfa,
   peutModifier,
   peutCuisiner,
   passee,
@@ -281,8 +284,33 @@ export function MenuInteractif({
       </Link>
 
       <p className="mt-2 text-[13px] font-bold text-cacao">
-        ≈ {fcfa(menu.estimatedCostFcfa, false)} F sur {fcfa(weeklyBudgetFcfa, false)}
+        Courses ≈ {fcfa(coursesFcfa, false)} F sur {fcfa(weeklyBudgetFcfa, false)}
       </p>
+      {coursesFcfa > weeklyBudgetFcfa && (
+        <p className="text-[13px] font-extrabold text-carmin">
+          {fcfa(coursesFcfa - weeklyBudgetFcfa, false)} F au-dessus de ton budget
+        </p>
+      )}
+
+      {estBrouillon && peutModifier ? (
+        <button
+          type="button"
+          disabled={activation}
+          onClick={activerMenu}
+          className="press mt-3 inline-flex h-[50px] items-center gap-2 rounded-[16px_20px_18px_14px] bg-palme px-[18px] text-sm font-extrabold text-creme disabled:opacity-60"
+        >
+          <CheckIcon size={18} strokeWidth={3} className="text-or" />
+          {activation ? "Validation…" : "C'est bon, on fait les courses"}
+        </button>
+      ) : !estBrouillon && !passee ? (
+        <Link
+          href="/courses"
+          className="press mt-3 inline-flex h-[50px] items-center gap-2 rounded-[16px_20px_18px_14px] bg-palme px-[18px] text-sm font-extrabold text-creme"
+        >
+          <CheckIcon size={18} strokeWidth={3} className="text-or" />
+          Voir les courses
+        </Link>
+      ) : null}
 
       <div
         role="tablist"
@@ -386,30 +414,10 @@ export function MenuInteractif({
       )}
 
       {erreur && (
-        <p className="fixed bottom-[160px] left-[max(20px,calc(50%-195px))] z-40 rounded-xl bg-carmin px-4 py-2 text-xs font-bold text-creme">
+        <p className="fixed bottom-[164px] left-[max(20px,calc(50%-195px))] z-40 rounded-xl bg-carmin px-4 py-2 text-xs font-bold text-creme">
           {erreur}
         </p>
       )}
-
-      {estBrouillon && peutModifier ? (
-        <button
-          type="button"
-          disabled={activation}
-          onClick={activerMenu}
-          className="press fixed bottom-[104px] left-[max(20px,calc(50%-195px))] z-40 flex h-[50px] items-center gap-2 rounded-[16px_20px_18px_14px] bg-palme px-[18px] text-sm font-extrabold text-creme disabled:opacity-60"
-        >
-          <CheckIcon size={18} strokeWidth={3} className="text-or" />
-          {activation ? "Validation…" : "C'est bon, on fait les courses"}
-        </button>
-      ) : !estBrouillon && !passee ? (
-        <Link
-          href="/courses"
-          className="press fixed bottom-[104px] left-[max(20px,calc(50%-195px))] z-40 flex h-[50px] items-center gap-2 rounded-[16px_20px_18px_14px] bg-palme px-[18px] text-sm font-extrabold text-creme"
-        >
-          <CheckIcon size={18} strokeWidth={3} className="text-or" />
-          Voir les courses
-        </Link>
-      ) : null}
 
       {cible && !chargement && alternatives.length > 0 && (
         <ChoixRecette
