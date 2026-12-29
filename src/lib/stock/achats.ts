@@ -19,7 +19,7 @@ const CLECONSERVATION: Record<StorageLocation, keyof ConservationJours> = {
   freezer: "congelateur",
 };
 
-function calculerExpiration(
+export function calculerExpiration(
   shelfLifeDays: ConservationJours,
   location: StorageLocation,
   dateAchat: Date,
@@ -183,7 +183,7 @@ export async function declarerAchats(
   return resultats;
 }
 
-function joursAvant(date: Date): number {
+export function joursAvant(date: Date): number {
   const maintenant = new Date();
   const diff = date.getTime() - maintenant.getTime();
   return Math.ceil(diff / (1000 * 60 * 60 * 24));
