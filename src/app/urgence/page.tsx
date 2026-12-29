@@ -12,6 +12,8 @@ const MAXMINUTES = 30;
 export default async function UrgencePage() {
   const session = await sessionOuNull();
   if (!session) redirect("/connexion");
+  // Sans foyer, ni stock ni menu : la première étape est de le décrire
+  if (!session.householdId) redirect("/foyer");
   const membres = await listerMembres(session);
   const restrictions = restrictionsDuFoyer(membres);
 
