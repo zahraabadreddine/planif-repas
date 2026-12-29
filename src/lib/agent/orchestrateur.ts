@@ -38,6 +38,10 @@ export type ResultatOrchestration = {
   tokensOut: number;
 };
 
+/** Sans aucune clé d'IA, Umi le dit et montre ce qui marche sans elle (ENF-03). */
+export const SANSIA =
+  "Je suis Umi, mais je ne peux pas discuter pour le moment. Sans moi, tu peux quand même préparer ton menu depuis l'écran Menu, voir tes courses et ton stock, ou trouver un plat rapide avec « Pas le temps ? ».";
+
 const MESSAGESHISTORIQUEMAX = 20;
 
 /**
@@ -718,7 +722,7 @@ async function boucleSimulee(
   for (let tour = 0; tour < MAXTOURSOUTILS; tour++) {
     const reponse = prochaineReponseSimulee();
     if (!reponse) {
-      return { texte: "Je suis Umi, ton assistant cuisine. Comment puis-je t'aider ?" };
+      return { texte: SANSIA };
     }
 
     if (!reponse.outils || reponse.outils.length === 0) {
@@ -758,5 +762,5 @@ async function boucleSimulee(
     }
   }
 
-  return { texte: "Je suis Umi, ton assistant cuisine. Comment puis-je t'aider ?" };
+  return { texte: SANSIA };
 }

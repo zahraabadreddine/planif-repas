@@ -186,7 +186,7 @@ export function DeliveryClient({ points }: Props) {
         <button
           onClick={() => setMode("carte")}
           className={cx(
-            "press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-extrabold transition-colors",
+            "press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-extrabold transition-colors",
             mode === "carte" ? "bg-palme text-creme" : "bg-sable text-puce",
           )}
         >
@@ -195,7 +195,7 @@ export function DeliveryClient({ points }: Props) {
         <button
           onClick={() => setMode("liste")}
           className={cx(
-            "press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-extrabold transition-colors",
+            "press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-extrabold transition-colors",
             mode === "liste" ? "bg-palme text-creme" : "bg-sable text-puce",
           )}
         >
@@ -314,7 +314,7 @@ export function DeliveryClient({ points }: Props) {
               <button
                 onClick={() => setChoixLivraison("delivery")}
                 className={cx(
-                  "press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-bold transition-colors",
+                  "press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-bold transition-colors",
                   choixLivraison === "delivery" ? "bg-sirop text-creme" : "bg-sable text-puce",
                 )}
               >
@@ -323,7 +323,7 @@ export function DeliveryClient({ points }: Props) {
               <button
                 onClick={() => setChoixLivraison("pickup")}
                 className={cx(
-                  "press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-bold transition-colors",
+                  "press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-bold transition-colors",
                   choixLivraison === "pickup" ? "bg-sirop text-creme" : "bg-sable text-puce",
                 )}
               >
@@ -399,7 +399,7 @@ export function DeliveryClient({ points }: Props) {
                             <>
                               <button
                                 onClick={() => ajusterQuantite(pointActif.id, produit.ingredientId, -1)}
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-sable text-sm font-bold text-puce"
+                                className="flex h-11 w-11 items-center justify-center rounded-full bg-sable text-sm font-bold text-puce"
                               >
                                 −
                               </button>
@@ -407,7 +407,7 @@ export function DeliveryClient({ points }: Props) {
                               <button
                                 onClick={() => ajusterQuantite(pointActif.id, produit.ingredientId, 1)}
                                 disabled={qte >= produit.quantity}
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-palme text-sm font-bold text-creme disabled:opacity-40"
+                                className="flex h-11 w-11 items-center justify-center rounded-full bg-palme text-sm font-bold text-creme disabled:opacity-40"
                               >
                                 +
                               </button>
@@ -415,7 +415,7 @@ export function DeliveryClient({ points }: Props) {
                           ) : (
                             <button
                               onClick={() => ajusterQuantite(pointActif.id, produit.ingredientId, 1)}
-                              className="flex h-8 items-center gap-1 rounded-[10px_14px_12px_8px] bg-palme px-3 text-xs font-bold text-creme"
+                              className="flex h-11 items-center gap-1 rounded-[10px_14px_12px_8px] bg-palme px-3 text-xs font-bold text-creme"
                             >
                               + Ajouter
                             </button>

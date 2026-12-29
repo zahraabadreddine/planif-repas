@@ -39,6 +39,8 @@ type Options = {
   choix: Exclude<ChoixPetitDejeuner, "non">;
   // Recettes déjà servies à midi ou le soir : évitées le matin quand c'est possible
   dejaServies?: Set<string>;
+  // Premier matin à préparer, quand la semaine est déjà commencée
+  premierJour?: number;
   // Au moins cher plutôt qu'au plus varié
   economique?: boolean;
 };
@@ -52,12 +54,13 @@ export function composerPetitsDejeuners(
   options: Options,
 ): PetitsDejeuners | null {
   const { personnes, weekStart, choix, dejaServies = new Set<string>(), economique } = options;
+  const { premierJour = 0 } = options;
   const matin = candidats.filter((c) => c.mealTypes.includes("breakfast") && c.gout !== null);
   const servies = new Map<string, number>();
   const repas: PetitDejeunerCompose[] = [];
   let autreGout = false;
 
-  for (let jour = 0; jour < JOURSSEMAINE; jour++) {
+  for (let jour = premierJour; jour < JOURSSEMAINE; jour++) {
     const hier = repas.at(-1)?.recetteId;
     const possibles = matin.filter(
       (c) => c.id !== hier && matinPossible(c.minutes, weekStart, jour),

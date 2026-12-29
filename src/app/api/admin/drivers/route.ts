@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { exigerAdmin } from "@/lib/auth/garde";
 import { gererErreur, ErreurApi } from "@/lib/erreurs";
+import { nouveauMotDePasse } from "@/lib/validation/compte";
 import { hacherMotDePasse } from "@/lib/auth/motdepasse";
 
 export async function GET() {
@@ -26,7 +27,7 @@ export async function GET() {
 const schemaCreation = z.object({
   fullName: z.string().min(2),
   email: z.string().email(),
-  password: z.string().min(6),
+  password: nouveauMotDePasse,
   phone: z.string().min(6),
   commune: z.string().min(2),
   vehicle: z.string().optional(),

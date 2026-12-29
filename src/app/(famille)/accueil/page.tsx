@@ -12,6 +12,7 @@ import { HandNote, Tape } from "@/components/main-levee";
 import { Aubergine } from "@/components/illustrations/aliments";
 import { UmiHead } from "@/components/umi";
 import { SauceBowl } from "@/components/illustrations/assiette";
+import { nombre, pluriel } from "@/lib/catalogue/quantites";
 import { fcfa } from "@/lib/format";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth/config";
@@ -66,7 +67,10 @@ export default async function HomePage() {
   const mealsCount = menu?.meals.filter((m) => !estACote(m)).length ?? 0;
   const itemsCount = listeInfo?.liste?.items.length ?? 0;
   const budgetTotal = foyer?.weeklyBudgetFcfa ?? 0;
-  const budgetEstime = menu?.estimatedCostFcfa ?? 0;
+  // Le prix des courses à payer, pas seulement des quantités cuisinées
+  const budgetEstime =
+    (menu && listeInfo?.menuId === menu.id && listeInfo.liste?.estimatedTotalFcfa) ||
+    (menu?.estimatedCostFcfa ?? 0);
   const reste = Math.max(0, budgetTotal - budgetEstime);
   const budgetPct = budgetTotal > 0 ? Math.round((budgetEstime / budgetTotal) * 100) : 0;
 
@@ -197,10 +201,10 @@ export default async function HomePage() {
             )}
             <div className="relative mt-5 flex gap-2">
               <Link
-                href={platsDeFeteCeSoir > 0 ? "/menu" : "/chat"}
+                href="/menu"
                 className="press wonky flex h-11 items-center bg-or px-4 text-sm font-extrabold text-foret"
               >
-                {platsDeFeteCeSoir > 0 ? "Voir les plats" : "Demander un menu à Umi"}
+                {platsDeFeteCeSoir > 0 ? "Voir les plats" : menu ? "Voir le menu" : "Préparer mon menu"}
               </Link>
             </div>
           </section>
@@ -220,7 +224,8 @@ export default async function HomePage() {
           <Aubergine size={46} className="shrink-0 animate-float" />
           <span className="flex-1">
             <span className="block text-[15px] font-extrabold leading-snug">
-              {premiereAlerte.quantity} {premiereAlerte.unitLabel}{" "}
+              {nombre(premiereAlerte.quantity)}{" "}
+              {pluriel(premiereAlerte.unitLabel, premiereAlerte.quantity)}{" "}
               {premiereAlerte.ingredientName.toLowerCase()} à utiliser vite
             </span>
             <span className="block font-hand text-xl font-bold leading-tight text-carmin">

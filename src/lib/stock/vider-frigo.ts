@@ -86,8 +86,15 @@ export function personnesPossibles(
   );
 }
 
+/** Pour combien de personnes il y a assez d'un ingrédient. */
+export type LimiteIngredient = { ingredient: string; personnes: number };
+
 /** Une recette compatible avec le foyer, et ce que le stock permet d'en faire. */
-type Analyse = SuggestionRecette & { complete: boolean; possibles: number };
+type Analyse = SuggestionRecette & {
+  complete: boolean;
+  possibles: number;
+  limites: LimiteIngredient[];
+};
 
 /**
  * Analyse le stock du foyer : pour chaque recette validée sans allergène ni régime interdit,
@@ -97,6 +104,8 @@ type Analyse = SuggestionRecette & { complete: boolean; possibles: number };
 async function analyserStock(
   session: SessionVerifiee,
   nbPersonnes?: number,
+  // Garde aussi les recettes auxquelles il manque un ingrédient (mode urgence)
+  avecManquants = false,
 ): Promise<{ analyses: Analyse[]; personnes: number }> {
   const householdId = session.householdId;
   if (!householdId) throw new ErreurApi("FOYERMANQUANT");
@@ -126,7 +135,7 @@ async function analyserStock(
   ]);
 
   const nbMembres = nbPersonnes ?? Math.max(membres.length, 1);
-  if (articles.length === 0) return { analyses: [], personnes: nbMembres };
+  if (articles.length === 0 && !avecManquants) return { analyses: [], personnes: nbMembres };
 
   const stockGrammes = stockEnGrammes(articles);
   const restrictions = restrictionsDuFoyer(membres);
@@ -149,7 +158,7 @@ async function analyserStock(
     const facteur = nbMembres / recette.servings;
     const complete = recetteFaisable(recette.ingredients, stockGrammes, facteur);
     const possibles = personnesPossibles(recette.ingredients, stockGrammes, recette.servings);
-    if (!complete && possibles < 1) continue;
+    if (!complete && possibles < 1 && !avecManquants) continue;
 
     const utiliseUseSoon = recette.ingredients.some(
       (ri) => !ri.optional && ingredientsUseSoon.has(ri.ingredientId),
@@ -158,6 +167,12 @@ async function analyserStock(
     analyses.push({
       complete,
       possibles,
+      limites: recette.ingredients
+        .filter((ri) => !ri.optional)
+        .map((ri) => ({
+          ingredient: ri.ingredient.name,
+          personnes: personnesPossibles([ri], stockGrammes, recette.servings),
+        })),
       id: recette.id,
       title: recette.title,
       cuisine: recette.cuisine,
@@ -181,9 +196,15 @@ function parUrgenceEtRapidite(a: SuggestionRecette, b: SuggestionRecette): numbe
 }
 
 /** La suggestion telle que l'affichent la page et l'agent, sans les champs d'analyse. */
-function versSuggestion({ complete, possibles, ...suggestion }: Analyse): SuggestionRecette {
+function versSuggestion({
+  complete,
+  possibles,
+  limites,
+  ...suggestion
+}: Analyse): SuggestionRecette {
   void complete;
   void possibles;
+  void limites;
   return suggestion;
 }
 
@@ -201,6 +222,14 @@ export async function suggererRecettes(
     .filter((a) => a.complete)
     .map(versSuggestion)
     .sort(parUrgenceEtRapidite);
+}
+
+/** Toutes les recettes compatibles, avec ce que le stock permet pour chaque ingrédient (mode urgence). */
+export async function recettesAvecLimites(
+  session: SessionVerifiee,
+): Promise<(SuggestionRecette & { limites: LimiteIngredient[] })[]> {
+  const { analyses } = await analyserStock(session, undefined, true);
+  return analyses.map((a) => ({ ...versSuggestion(a), limites: a.limites }));
 }
 
 export type ViderLeFrigo = {

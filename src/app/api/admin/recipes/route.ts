@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { exigerAdmin } from "@/lib/auth/garde";
 import { gererErreur } from "@/lib/erreurs";
-import { recetteSchema } from "@/lib/validation/admin";
+import { recetteCreationSchema } from "@/lib/validation/admin";
 
 export async function GET() {
   try {
@@ -26,22 +26,14 @@ export async function GET() {
 export async function POST(requete: Request) {
   try {
     await exigerAdmin();
-    const corps = recetteSchema.parse(await requete.json());
+    const corps = recetteCreationSchema.parse(await requete.json());
     const { ingredients, ...donnees } = corps;
 
     const recette = await prisma.$transaction(async (tx) => {
       const created = await tx.recipe.create({ data: donnees });
-      if (ingredients && ingredients.length > 0) {
-        await tx.recipeIngredient.createMany({
-          data: ingredients.map((ing) => ({
-            recipeId: created.id,
-            ingredientId: ing.ingredientId,
-            unitId: ing.unitId,
-            quantity: ing.quantity,
-            optional: ing.optional,
-          })),
-        });
-      }
+      await tx.recipeIngredient.createMany({
+        data: ingredients.map((ing) => ({ ...ing, recipeId: created.id })),
+      });
       return tx.recipe.findUnique({
         where: { id: created.id },
         include: {

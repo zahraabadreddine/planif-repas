@@ -26,6 +26,8 @@ export const avecIngredients = {
         include: {
           // Unités propres à l'ingrédient (tas, pièce, tranche…), pour afficher les quantités
           units: true,
+          // Unité dans laquelle on l'achète, pour le coût réel des courses
+          defaultUnit: true,
           prices: { where: { city: VILLE }, include: { unit: true } },
         },
       },

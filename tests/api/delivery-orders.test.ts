@@ -53,15 +53,19 @@ function requete(corps: unknown) {
 }
 
 const base = {
-  deliveryPointId: "p1",
-  items: [{ ingredientId: "i1", unitId: "u1", quantity: 2 }],
+  deliveryPointId: "11111111-1111-4111-8111-111111111111",
+  items: [
+    {
+      ingredientId: "22222222-2222-4222-8222-222222222222",
+      unitId: "33333333-3333-4333-8333-333333333333",
+      quantity: 2,
+    },
+  ],
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
-    fn(txClient),
-  );
+  mocks.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(txClient));
   mocks.deliveryPoint.findUnique.mockResolvedValue({
     id: "p1",
     deliveryFeeFcfa: 500,
@@ -78,7 +82,9 @@ beforeEach(() => {
     status: "pending",
     paymentMethod: "cash",
   });
-  mocks.marketUnit.findMany.mockResolvedValue([{ id: "u1", gramsEquivalent: 100 }]);
+  mocks.marketUnit.findMany.mockResolvedValue([
+    { id: "33333333-3333-4333-8333-333333333333", gramsEquivalent: 100 },
+  ]);
   mocks.assigner.mockResolvedValue(undefined);
   mocks.crediter.mockResolvedValue(undefined);
 });
@@ -91,9 +97,7 @@ describe("POST /api/delivery/orders", () => {
   });
 
   it("refuse une adresse trop courte", async () => {
-    const res = await POST(
-      requete({ ...base, type: "delivery", address: "  ab " }),
-    );
+    const res = await POST(requete({ ...base, type: "delivery", address: "  ab " }));
     expect(res.status).toBe(400);
   });
 
@@ -123,8 +127,8 @@ describe("POST /api/delivery/orders", () => {
     expect(commandeId).toBe("c1");
     expect(items).toEqual([
       {
-        ingredientId: "i1",
-        unitId: "u1",
+        ingredientId: "22222222-2222-4222-8222-222222222222",
+        unitId: "33333333-3333-4333-8333-333333333333",
         quantity: 2,
         unit: { gramsEquivalent: 100 },
       },
@@ -153,9 +157,7 @@ describe("POST /api/delivery/orders", () => {
   it("garde la commande si l'assignation automatique échoue", async () => {
     mocks.assigner.mockRejectedValue(new Error("panne"));
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const res = await POST(
-      requete({ ...base, type: "delivery", address: "Cocody, Riviera 2" }),
-    );
+    const res = await POST(requete({ ...base, type: "delivery", address: "Cocody, Riviera 2" }));
     expect(res.status).toBe(201);
     spy.mockRestore();
   });

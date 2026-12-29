@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LIEUX } from "@/lib/libelles";
+import { messageErreur } from "@/lib/admin/erreur";
+import { FormulaireMagasin, type Quartier } from "./formulaire";
 import { PageHeader } from "@/components/titre-page";
 
 type Magasin = {
@@ -19,13 +22,17 @@ const TYPE_BADGE: Record<string, string> = {
 
 export default function AdminMagasinsPage() {
   const [items, setItems] = useState<Magasin[]>([]);
+  const [quartiers, setQuartiers] = useState<Quartier[]>([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
 
   useEffect(() => {
     fetch("/api/admin/stores")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => setItems(d.stores))
+      .then((d) => {
+        setItems(d.stores);
+        setQuartiers(d.neighborhoods);
+      })
       .catch(() => setErreur("Impossible de charger les magasins."))
       .finally(() => setChargement(false));
   }, []);
@@ -33,12 +40,19 @@ export default function AdminMagasinsPage() {
   async function supprimer(id: string) {
     if (!confirm("Supprimer ce magasin ?")) return;
     const r = await fetch(`/api/admin/stores/${id}`, { method: "DELETE" });
-    if (r.ok) setItems((prev) => prev.filter((x) => x.id !== id));
+    if (r.ok) {
+      setErreur("");
+      setItems((prev) => prev.filter((x) => x.id !== id));
+      return;
+    }
+    setErreur(await messageErreur(r));
   }
 
   return (
     <>
       <PageHeader overline="Administration" title="Magasins" />
+
+      <FormulaireMagasin quartiers={quartiers} onAjout={(cree: Magasin) => setItems((prev) => [cree, ...prev])} />
 
       <p className="mt-1 text-sm text-cacao">
         {chargement ? "Chargement…" : `${items.length} magasin${items.length > 1 ? "s" : ""} enregistré${items.length > 1 ? "s" : ""}`}
@@ -62,7 +76,7 @@ export default function AdminMagasinsPage() {
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold md:text-xs ${TYPE_BADGE[m.type] ?? "bg-sable text-cacao"}`}
                 >
-                  {m.type}
+                  {LIEUX[m.type] ?? m.type}
                 </span>
               </div>
               <p className="mt-0.5 text-sm text-cacao md:text-base">

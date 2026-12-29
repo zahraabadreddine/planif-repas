@@ -26,6 +26,7 @@ export default async function CommandesPage() {
     id: c.id,
     status: c.status,
     type: c.type,
+    adresse: c.address,
     totalFcfa: c.totalFcfa,
     deliveryFeeFcfa: c.deliveryFeeFcfa,
     createdAt: c.createdAt.toISOString(),

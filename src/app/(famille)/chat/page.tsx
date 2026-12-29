@@ -41,7 +41,7 @@ const ACCUEIL: MessageChat = {
   id: "m0",
   from: "agent",
   kind: "text",
-  text: "Bonsoir ! Je suis Umi, ton assistante cuisine. Dis-moi ce qui se passe 🍲",
+  text: "Coucou ! Je suis Umi, ton assistante cuisine. Dis-moi ce qui se passe 🍲",
 };
 
 type PropositionCarte = {

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { messageErreur } from "@/lib/admin/erreur";
+import { FormulaireIngredient, type Unite } from "./formulaire";
 import { PageHeader } from "@/components/titre-page";
 
 type Ingredient = {
@@ -12,6 +14,7 @@ type Ingredient = {
 
 export default function AdminIngredientsPage() {
   const [items, setItems] = useState<Ingredient[]>([]);
+  const [unites, setUnites] = useState<Unite[]>([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
   const [recherche, setRecherche] = useState("");
@@ -19,7 +22,10 @@ export default function AdminIngredientsPage() {
   useEffect(() => {
     fetch("/api/admin/ingredients")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => setItems(d.ingredients))
+      .then((d) => {
+        setItems(d.ingredients);
+        setUnites(d.unites);
+      })
       .catch(() => setErreur("Impossible de charger les ingrédients."))
       .finally(() => setChargement(false));
   }, []);
@@ -27,7 +33,12 @@ export default function AdminIngredientsPage() {
   async function supprimer(id: string) {
     if (!confirm("Supprimer cet ingrédient ?")) return;
     const r = await fetch(`/api/admin/ingredients/${id}`, { method: "DELETE" });
-    if (r.ok) setItems((prev) => prev.filter((x) => x.id !== id));
+    if (r.ok) {
+      setErreur("");
+      setItems((prev) => prev.filter((x) => x.id !== id));
+      return;
+    }
+    setErreur(await messageErreur(r));
   }
 
   const filtres = items.filter(
@@ -41,6 +52,8 @@ export default function AdminIngredientsPage() {
   return (
     <>
       <PageHeader overline="Administration" title="Ingrédients" />
+
+      <FormulaireIngredient unites={unites} categories={categories} onAjout={(cree: Ingredient) => setItems((prev) => [cree, ...prev])} />
 
       <p className="mt-1 text-sm text-cacao">
         {chargement ? "Chargement…" : `${items.length} ingrédient${items.length > 1 ? "s" : ""} · ${categories.length} catégorie${categories.length > 1 ? "s" : ""}`}

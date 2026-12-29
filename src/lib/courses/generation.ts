@@ -138,12 +138,8 @@ function chargerMenu(householdId: string, mealPlanId: string) {
   });
 }
 
-/** (Re)génère la liste du menu : l'ancienne liste, cochages compris, est remplacée. */
-export async function genererListe(
-  session: SessionVerifiee,
-  mealPlanId: string,
-): Promise<ListeEnregistree> {
-  const householdId = exigerFoyer(session);
+/** Calcule la liste du menu, stock déduit, sans rien enregistrer. */
+async function calculerListe(householdId: string, mealPlanId: string) {
   const [menu, stock] = await Promise.all([
     chargerMenu(householdId, mealPlanId),
     prisma.stockItem.findMany({
@@ -192,6 +188,24 @@ export async function genererListe(
     ingredients,
     new Date(),
   );
+  return { menu, details, liste };
+}
+
+/** Ce que coûteront les courses d'un menu pas encore validé : des paquets entiers, stock déduit. */
+export async function estimerCourses(
+  session: SessionVerifiee,
+  mealPlanId: string,
+): Promise<number> {
+  return (await calculerListe(exigerFoyer(session), mealPlanId)).liste.totalFcfa;
+}
+
+/** (Re)génère la liste du menu : l'ancienne liste, cochages compris, est remplacée. */
+export async function genererListe(
+  session: SessionVerifiee,
+  mealPlanId: string,
+): Promise<ListeEnregistree> {
+  const householdId = exigerFoyer(session);
+  const { menu, details, liste } = await calculerListe(householdId, mealPlanId);
 
   const enregistree = await prisma.$transaction(async (tx) => {
     await tx.shoppingList.deleteMany({ where: { mealPlanId: menu.id, householdId } });

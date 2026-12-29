@@ -25,7 +25,11 @@ export type ParametresComposition = {
   // Lundi de la semaine, à minuit UTC (date sans heure)
   weekStart: Date;
   budgetFcfa: number;
+  // Premier repas du menu, quand la semaine est déjà commencée ; par défaut, lundi midi
+  debut?: DebutMenu;
 };
+
+export type DebutMenu = { jour: number; slot: "lunch" | "dinner" };
 
 export type RepasCompose = {
   // 0 pour le jour de weekStart, jusqu'à 6
@@ -87,7 +91,8 @@ function remplir(
   limiterBudget: boolean,
 ): MenuCompose | null {
   if (ordre.length === 0) return null;
-  const { personnes, budgetFcfa } = parametres;
+  const { personnes, budgetFcfa, debut = { jour: 0, slot: "lunch" } } = parametres;
+  const creneaux = CRENEAUX - debut.jour * 2 - (debut.slot === "dinner" ? 1 : 0);
   const moinsChere = Math.min(...ordre.map((c) => c.coutParPortionFcfa));
   const repas: RepasCompose[] = [];
   const cuisinees = new Set<string>();
@@ -104,7 +109,7 @@ function remplir(
         if (repete && !repetitionPermise) continue;
         const couverts = slot === "dinner" && cuisineEnDouble(candidat, jour) ? 2 : 1;
         const cout = candidat.coutParPortionFcfa * personnes * couverts;
-        const minimumRestant = (CRENEAUX - creneauxCouverts - couverts) * personnes * moinsChere;
+        const minimumRestant = (creneaux - creneauxCouverts - couverts) * personnes * moinsChere;
         if (limiterBudget && totalFcfa + cout + minimumRestant > budgetFcfa) continue;
         return candidat;
       }
@@ -132,9 +137,11 @@ function remplir(
     creneauxCouverts += couverts;
   };
 
-  for (let jour = 0; jour < JOURSSEMAINE; jour++) {
+  for (let jour = debut.jour; jour < JOURSSEMAINE; jour++) {
     const veille = repas.at(-1);
-    if (veille && veille.slot === "dinner" && veille.portions > personnes) {
+    if (jour === debut.jour && debut.slot === "dinner") {
+      // Le midi est déjà passé
+    } else if (veille && veille.slot === "dinner" && veille.portions > personnes) {
       repas.push({
         jour,
         slot: "lunch",
