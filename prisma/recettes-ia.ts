@@ -223,6 +223,9 @@ const UNITES: Record<string, Record<string, string>> = {
   "Banane plantain": { pièce: "doigt" },
 };
 
+/** Même plat que dans le catalogue de l'équipe, sous un autre nom : « Mjadra » est la « Moujaddara ». */
+export const DOUBLONS: Record<string, string> = { Mjadra: "Moujaddara" };
+
 const sansAccents = (texte: string) => texte.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /**
@@ -249,5 +252,8 @@ function versCatalogue(recette: RecetteDepart): RecetteDepart {
  */
 export function recettesIa(titresExistants: string[]): RecetteDepart[] {
   const deja = new Set(titresExistants.map(sansAccents));
-  return nouvellesRecettes.filter((r) => !deja.has(sansAccents(r.title))).map(versCatalogue);
+  return nouvellesRecettes
+    .filter((r) => !deja.has(sansAccents(r.title)))
+    .filter((r) => !(r.title in DOUBLONS) || !deja.has(sansAccents(DOUBLONS[r.title])))
+    .map(versCatalogue);
 }

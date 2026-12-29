@@ -8,6 +8,7 @@ const { prisma, exigerSession, exigerEcriture, chargerRecettes, listerMembres, g
       stockItem: { findMany: vi.fn() },
       plannedMeal: { findMany: vi.fn(), create: vi.fn() },
       dishRating: { findMany: vi.fn() },
+      learnedPreference: { findFirst: vi.fn() },
       mealPlan: {
         deleteMany: vi.fn(),
         create: vi.fn(),
@@ -34,7 +35,11 @@ vi.mock("@/lib/db", () => ({ prisma }));
 vi.mock("@/lib/auth/garde", () => ({ exigerSession, exigerEcriture }));
 vi.mock("@/lib/catalogue/recettes", () => ({ chargerRecettes, lignesPourCout: () => [] }));
 // 300 FCFA par portion pour toutes les recettes : le calcul du coût est testé dans cout-recette.test.ts
-vi.mock("@/lib/catalogue/cout", () => ({ coutRecette: () => ({ parPersonneFcfa: 300 }) }));
+vi.mock("@/lib/catalogue/cout", () => ({
+  coutRecette: () => ({ parPersonneFcfa: 300 }),
+  // Le coût réel des courses est testé dans panier.test.ts
+  meilleurPrix: () => null,
+}));
 vi.mock("@/lib/foyer/membres", () => ({ listerMembres }));
 vi.mock("@/lib/courses/generation", () => ({ genererListe }));
 
@@ -120,6 +125,7 @@ beforeEach(() => {
   prisma.stockItem.findMany.mockResolvedValue([]);
   prisma.plannedMeal.findMany.mockResolvedValue([]);
   prisma.dishRating.findMany.mockResolvedValue([]);
+  prisma.learnedPreference.findFirst.mockResolvedValue(null);
   prisma.plannedMeal.create.mockImplementation(async () => ({ id: `m${++compteur}` }));
   prisma.mealPlan.create.mockResolvedValue({ id: MENU });
   prisma.mealPlan.findFirst.mockResolvedValue(planLu());
@@ -164,6 +170,62 @@ describe("POST /api/meal-plans/generate", () => {
     expect(data.householdId).toBe("f1");
     expect(data.estimatedCostFcfa).toBeLessThanOrEqual(25000);
     expect(Number.isInteger(data.estimatedCostFcfa)).toBe(true);
+  });
+
+  describe("petit déjeuner", () => {
+    const matin = (id: string, tag: string, options = {}) => ({
+      ...recette(id, options),
+      mealTypes: ["breakfast"],
+      tags: [tag],
+    });
+    const matins = () =>
+      prisma.plannedMeal.create.mock.calls
+        .map(([{ data }]) => data)
+        .filter((d) => d.slot === "breakfast");
+    beforeEach(() => {
+      prisma.household.findUnique.mockResolvedValue({
+        weeklyBudgetFcfa: 30000,
+        equipment: ["gaz"],
+        cuisinesPreferred: [],
+      });
+      prisma.learnedPreference.findFirst.mockResolvedValue({ value: "sucré" });
+      chargerRecettes.mockResolvedValue([
+        ...catalogue(10),
+        matin("bouillie", "sucré"),
+        matin("puff", "sucré"),
+        matin("omelette", "salé"),
+        matin("arachide", "sucré", { arachide: true }),
+      ]);
+    });
+
+    it("ajoute 7 matins du goût choisi, sans allergène, comptés dans le budget", async () => {
+      expect((await generer(requete({ weekStart: LUNDI }))).status).toBe(201);
+      expect(recettesServies()).toHaveLength(21);
+      expect(new Set(matins().map((d) => d.recipeId))).toEqual(new Set(["bouillie", "puff"]));
+      // 14 midis et soirs et 7 matins, pour 4 personnes à 300 FCFA
+      expect(prisma.mealPlan.create.mock.calls[0][0].data.estimatedCostFcfa).toBe(25200);
+      expect(prisma.learnedPreference.findFirst.mock.calls[0][0].where).toMatchObject({
+        householdId: "f1",
+      });
+    });
+
+    it("budget trop juste : garde les midis et les soirs, et le dit", async () => {
+      prisma.household.findUnique.mockResolvedValue({
+        weeklyBudgetFcfa: 17000,
+        equipment: ["gaz"],
+        cuisinesPreferred: [],
+      });
+      expect((await generer(requete({ weekStart: LUNDI }))).status).toBe(201);
+      expect(matins()).toHaveLength(0);
+      expect(recettesServies()).toHaveLength(14);
+      expect(prisma.mealPlan.create.mock.calls[0][0].data.generationNotes).toContain("budget");
+    });
+
+    it("n'en ajoute pas si la famille n'en veut pas", async () => {
+      prisma.learnedPreference.findFirst.mockResolvedValue({ value: "non" });
+      await generer(requete({ weekStart: LUNDI }));
+      expect(matins()).toHaveLength(0);
+    });
   });
 
   it("remplace le brouillon de la même semaine, jamais un menu actif", async () => {

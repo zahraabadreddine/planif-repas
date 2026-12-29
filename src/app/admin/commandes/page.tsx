@@ -31,6 +31,8 @@ export default async function AdminCommandesPage() {
     totalFcfa: c.totalFcfa,
     deliveryFeeFcfa: c.deliveryFeeFcfa,
     createdAt: c.createdAt.toISOString(),
+    type: c.type,
+    adresseClient: c.address,
     household: c.household?.name ?? "—",
     point: {
       name: c.deliveryPoint?.name ?? "—",

@@ -1,25 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HandNote } from "@/components/main-levee";
 import { CloseIcon, MinusIcon, PlusIcon } from "@/components/icones";
 import { RunningClock } from "@/components/illustrations/personnages";
 import { UmiHead } from "@/components/umi";
 import { cx } from "@/lib/format";
-
-export type OptionUrgenceClient = {
-  recipeId: string;
-  name: string;
-  minutes: number;
-  useSoon: boolean;
-  portions: number;
-};
+import { PERSONNESMAX, classerOptions, type OptionAClasser } from "@/lib/urgence/classement";
 
 type Props = {
   membres: number;
   restrictionsTexte: string;
-  options: OptionUrgenceClient[];
+  options: OptionAClasser[];
   // Repas remplacé (petit déjeuner, déjeuner ou dîner) et sa façon de le dire : « ce midi »
   creneau: "breakfast" | "lunch" | "dinner";
   moment: string;
@@ -59,9 +52,11 @@ function texteRecetteWhatsApp(
   name: string,
   minutes: number,
   portions: number,
+  manquants: string[],
 ): string {
+  const aAcheter = manquants.length > 0 ? `\n🛒 À acheter : ${manquants.join(", ")}` : "";
   const quand = moment.charAt(0).toUpperCase() + moment.slice(1);
-  return `Mode urgence 🚀\n\n${quand} : ${name}\n⏱ ${minutes} min · ${portions} pers.\n\nEnvoyé depuis Umi`;
+  return `Mode urgence 🚀\n\n${quand} : ${name}\n⏱ ${minutes} min · ${portions} pers.${aAcheter}\n\nEnvoyé depuis Umi`;
 }
 
 function whatsappLien(text: string): string {
@@ -82,10 +77,21 @@ export default function UrgenceInteractif({
   const [resultat, setResultat] = useState<{ message: string; nom: string } | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  const options = toutesOptions
-    .filter((o) => o.minutes <= minutes)
-    .sort((a, b) => a.minutes - b.minutes);
+  const alerte = useRef<HTMLParagraphElement>(null);
+  // Le bouton fixe du bas ne doit jamais cacher le message
+  useEffect(() => {
+    if (erreur) alerte.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [erreur]);
+
+  const options = classerOptions(toutesOptions, minutes, people);
+  const faisables = options.filter((o) => o.manquants.length === 0).length;
   const choice = options[Math.min(picked, options.length - 1)] ?? null;
+
+  function changerPersonnes(ecart: number) {
+    setPeople((p) => Math.min(PERSONNESMAX, Math.max(1, p + ecart)));
+    setPicked(0);
+    setResultat(null);
+  }
 
   async function confirmerChoix() {
     if (!choice || enCours) return;
@@ -95,7 +101,7 @@ export default function UrgenceInteractif({
       const res = await fetch("/api/emergency", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipeId: choice.recipeId, creneau }),
+        body: JSON.stringify({ recipeId: choice.recipeId, creneau, personnes: people }),
       });
       const data = await res.json().catch(() => null);
       if (res.ok) {
@@ -155,7 +161,7 @@ export default function UrgenceInteractif({
                     setResultat(null);
                   }}
                   className={cx(
-                    "press flex h-[50px] w-[52px] flex-col items-center justify-center font-display leading-none transition-colors",
+                    "press flex h-[50px] w-[46px] flex-col items-center justify-center font-display leading-none transition-colors",
                     active ? "-rotate-[4deg] bg-foret text-or" : "bg-creme",
                   )}
                   style={{ borderRadius: CHIPRADII[i] }}
@@ -166,12 +172,12 @@ export default function UrgenceInteractif({
               );
             })}
           </div>
-          <div className="ml-auto flex h-[50px] items-center rounded-[14px_18px_16px_12px] bg-creme px-0.5">
+          <div className="ml-auto flex h-[50px] items-center rounded-[14px_18px_16px_12px] bg-creme">
             <button
               type="button"
               aria-label="Une personne de moins"
-              onClick={() => setPeople((p) => Math.max(1, p - 1))}
-              className="flex h-10 w-[30px] items-center justify-center"
+              onClick={() => changerPersonnes(-1)}
+              className="flex h-11 w-11 items-center justify-center"
             >
               <MinusIcon size={16} strokeWidth={3} />
             </button>
@@ -182,8 +188,8 @@ export default function UrgenceInteractif({
             <button
               type="button"
               aria-label="Une personne de plus"
-              onClick={() => setPeople((p) => Math.min(12, p + 1))}
-              className="flex h-10 w-[30px] items-center justify-center"
+              onClick={() => changerPersonnes(1)}
+              className="flex h-11 w-11 items-center justify-center"
             >
               <PlusIcon size={16} strokeWidth={3} />
             </button>
@@ -191,7 +197,7 @@ export default function UrgenceInteractif({
         </div>
       </section>
 
-      <section className="relative min-h-[calc(100dvh-318px)] rounded-[34px_28px_0_0] bg-creme px-5 pb-[160px] pt-[22px]">
+      <section className="relative min-h-[calc(100dvh-318px)] rounded-[34px_28px_0_0] bg-creme px-5 pb-[190px] pt-[22px]">
         <div className="flex items-baseline justify-between">
           <h2 className="font-display text-[21px] font-semibold">Avec ce que tu as</h2>
           {restrictionsTexte && (
@@ -231,6 +237,11 @@ export default function UrgenceInteractif({
                     pour {people} · {o.minutes} min
                     {o.useSoon && " · à utiliser vite"}
                   </span>
+                  {o.manquants.length > 0 && (
+                    <span className="mt-0.5 block text-[13px] font-extrabold text-carmin">
+                      il te manque juste : {o.manquants.join(", ").toLowerCase()}
+                    </span>
+                  )}
                 </span>
                 <span className="shrink-0 font-display text-[15px] font-semibold">
                   {o.minutes} min
@@ -246,9 +257,9 @@ export default function UrgenceInteractif({
           </HandNote>
         )}
 
-        {options.length > 0 && options.length < 3 && (
+        {options.length > 0 && faisables === 0 && (
           <HandNote as="p" className="ml-3 mt-2.5 text-[19px] text-cacao" tilt={0}>
-            en {minutes} minutes, il n&apos;y a que ça. Ajoute 5 minutes&nbsp;?
+            rien de complet avec ton stock, mais il manque peu de chose
           </HandNote>
         )}
 
@@ -263,6 +274,7 @@ export default function UrgenceInteractif({
 
         {erreur && (
           <p
+            ref={alerte}
             role="alert"
             className="mt-4 rounded-[18px] bg-rose/40 p-4 text-sm font-bold text-carmin"
           >
@@ -271,12 +283,18 @@ export default function UrgenceInteractif({
         )}
 
         {choice && (
-          <div className="fixed bottom-7 left-1/2 flex w-[calc(100%-40px)] max-w-[390px] -translate-x-1/2 flex-col gap-1.5">
+          <div className="fixed bottom-0 left-1/2 flex w-full max-w-[430px] -translate-x-1/2 flex-col gap-1.5 bg-creme px-5 pb-4 pt-2">
             {resultat ? (
               <>
                 <a
                   href={whatsappLien(
-                    texteRecetteWhatsApp(moment, choice.name, choice.minutes, people),
+                    texteRecetteWhatsApp(
+                      moment,
+                      choice.name,
+                      choice.minutes,
+                      people,
+                      choice.manquants,
+                    ),
                   )}
                   target="_blank"
                   rel="noopener noreferrer"

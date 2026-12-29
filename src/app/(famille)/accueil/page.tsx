@@ -1,22 +1,32 @@
 import Link from "next/link";
-import { ArrowRight, CalendarIcon, CartIcon, ChartIcon, FridgeIcon, TruckIcon, UserIcon } from "@/components/icones";
+import {
+  ArrowRight,
+  CalendarIcon,
+  CartIcon,
+  ChartIcon,
+  FridgeIcon,
+  TruckIcon,
+  UserIcon,
+} from "@/components/icones";
 import { HandNote, Tape } from "@/components/main-levee";
 import { Aubergine } from "@/components/illustrations/aliments";
 import { UmiHead } from "@/components/umi";
 import { SauceBowl } from "@/components/illustrations/assiette";
+import { nombre, pluriel } from "@/lib/catalogue/quantites";
 import { fcfa } from "@/lib/format";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth/config";
-import { exigerSession } from "@/lib/auth/garde";
+import { sessionDeLaPage } from "../foyer/commun";
 import { nombreDeNotes } from "@/lib/foyer/notes";
 import { rafraichirPeremption } from "@/lib/stock/peremption";
+import { estACote, estPlatDeFete } from "@/lib/planificateur/accompagnement";
 import { lireMenuCourant } from "@/lib/planificateur/generation";
 import { listeDuMenuActif } from "@/lib/courses/generation";
 import { BoutonCuisine } from "@/app/(famille)/menu/bouton-cuisine";
 
 export default async function HomePage() {
-  // Sans foyer décrit, on invite le parent à le faire (EF-03). La garde de session est dans le layout.
-  const session = await exigerSession().catch(() => null);
+  // Sans foyer décrit, on invite le parent à le faire (EF-03).
+  const session = await sessionDeLaPage();
   const sansFoyer = !session?.householdId;
   // Foyer décrit mais aucun plat noté : on invite à noter les plats (EF-04).
   // Une personne en lecture seule ne peut pas noter : pas d'invitation pour elle.
@@ -50,13 +60,17 @@ export default async function HomePage() {
   const dinerCeSoir =
     menu?.meals.find((m) => m.date === todayIso && m.slot === "dinner" && !m.course) ?? null;
   const platsDeFeteCeSoir =
-    menu?.meals.filter((m) => m.date === todayIso && m.slot === "dinner" && m.course).length ?? 0;
+    menu?.meals.filter((m) => m.date === todayIso && m.slot === "dinner" && estPlatDeFete(m))
+      .length ?? 0;
 
   // Compteurs et budget
-  const mealsCount = menu?.meals.length ?? 0;
+  const mealsCount = menu?.meals.filter((m) => !estACote(m)).length ?? 0;
   const itemsCount = listeInfo?.liste?.items.length ?? 0;
   const budgetTotal = foyer?.weeklyBudgetFcfa ?? 0;
-  const budgetEstime = menu?.estimatedCostFcfa ?? 0;
+  // Le prix des courses à payer, pas seulement des quantités cuisinées
+  const budgetEstime =
+    (menu && listeInfo?.menuId === menu.id && listeInfo.liste?.estimatedTotalFcfa) ||
+    (menu?.estimatedCostFcfa ?? 0);
   const reste = Math.max(0, budgetTotal - budgetEstime);
   const budgetPct = budgetTotal > 0 ? Math.round((budgetEstime / budgetTotal) * 100) : 0;
 
@@ -187,10 +201,10 @@ export default async function HomePage() {
             )}
             <div className="relative mt-5 flex gap-2">
               <Link
-                href={platsDeFeteCeSoir > 0 ? "/menu" : "/chat"}
+                href="/menu"
                 className="press wonky flex h-11 items-center bg-or px-4 text-sm font-extrabold text-foret"
               >
-                {platsDeFeteCeSoir > 0 ? "Voir les plats" : "Demander un menu à Umi"}
+                {platsDeFeteCeSoir > 0 ? "Voir les plats" : menu ? "Voir le menu" : "Préparer mon menu"}
               </Link>
             </div>
           </section>
@@ -210,7 +224,8 @@ export default async function HomePage() {
           <Aubergine size={46} className="shrink-0 animate-float" />
           <span className="flex-1">
             <span className="block text-[15px] font-extrabold leading-snug">
-              {premiereAlerte.quantity} {premiereAlerte.unitLabel}{" "}
+              {nombre(premiereAlerte.quantity)}{" "}
+              {pluriel(premiereAlerte.unitLabel, premiereAlerte.quantity)}{" "}
               {premiereAlerte.ingredientName.toLowerCase()} à utiliser vite
             </span>
             <span className="block font-hand text-xl font-bold leading-tight text-carmin">
@@ -293,18 +308,14 @@ export default async function HomePage() {
           className="press flex flex-1 items-center gap-2.5 rounded-[20px_24px_18px_22px] bg-mangue px-3.5 py-3.5 text-puce"
         >
           <TruckIcon size={26} />
-          <span className="font-display text-[15px] font-semibold leading-tight">
-            Delivery
-          </span>
+          <span className="font-display text-[15px] font-semibold leading-tight">Delivery</span>
         </Link>
         <Link
           href="/dashboard"
           className="press flex flex-1 items-center gap-2.5 rounded-[24px_20px_22px_18px] bg-biscuit px-3.5 py-3.5 text-puce"
         >
           <ChartIcon size={26} />
-          <span className="font-display text-[15px] font-semibold leading-tight">
-            Dépenses
-          </span>
+          <span className="font-display text-[15px] font-semibold leading-tight">Dépenses</span>
         </Link>
       </div>
 

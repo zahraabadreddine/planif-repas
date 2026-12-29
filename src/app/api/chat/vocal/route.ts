@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { exigerEcriture } from "@/lib/auth/garde";
 import { ErreurApi, gererErreur } from "@/lib/erreurs";
-import { transcrire, VOCALOCTETSMAX } from "@/lib/agent/vocal";
+import {
+  limiteVocal,
+  transcrire,
+  verifierVocal,
+  VOCALLIMITEATTEINTE,
+  VOCALOCTETSMAX,
+} from "@/lib/agent/vocal";
 
 /** Marge pour l'enveloppe du formulaire autour de l'audio. */
 const ENVELOPPEOCTETS = 10_000;
@@ -29,6 +35,14 @@ export async function POST(requete: Request) {
       throw new ErreurApi("DONNEESINVALIDES");
     }
     if (!(audio instanceof Blob)) throw new ErreurApi("DONNEESINVALIDES");
+
+    verifierVocal(audio);
+
+    // Chaque vocal envoyé à Groq compte, réussi ou non
+    if (limiteVocal.estBloque(session.householdId)) {
+      throw new ErreurApi("QUOTAATTEINT", VOCALLIMITEATTEINTE);
+    }
+    limiteVocal.noter(session.householdId);
 
     return NextResponse.json({ texte: await transcrire(audio) });
   } catch (erreur) {

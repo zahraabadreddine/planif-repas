@@ -35,6 +35,7 @@ export default async function ChauffeurPage() {
     totalFcfa: c.totalFcfa,
     paymentMethod: c.paymentMethod,
     createdAt: c.createdAt.toISOString(),
+    adresseClient: c.address,
     household: c.household?.name ?? "—",
     point: {
       name: c.deliveryPoint?.name ?? "—",

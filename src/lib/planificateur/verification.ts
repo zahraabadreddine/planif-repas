@@ -3,6 +3,7 @@ import {
   TEMPSMAXSOIRSEMAINE,
   estJourDeSemaine,
   type Candidat,
+  type DebutMenu,
   type MenuCompose,
   type ParametresComposition,
   type RepasCompose,
@@ -36,25 +37,46 @@ export type Probleme = { code: CodeProbleme; message: string };
  * plus ou moins que le foyer, et un dîner en double couvre ses portions et celles de son reste.
  * Sans cette option, les portions doivent être celles composées par le code.
  */
-export type OptionsVerification = { portionsLibres?: boolean };
+export type OptionsVerification = {
+  portionsLibres?: boolean;
+  // Recettes que la famille a choisi de cuisiner deux fois dans la semaine (mode urgence)
+  repetitionsAcceptees?: ReadonlySet<string>;
+  // Par défaut, le déjeuner et le dîner des 7 jours
+  creneauxAttendus?: ReadonlySet<string>;
+};
 
 const SLOTS: RepasCompose["slot"][] = ["lunch", "dinner"];
 
 const nomCreneau = (repas: RepasCompose) =>
   `${repas.slot === "lunch" ? "déjeuner" : "dîner"} du jour ${repas.jour + 1}`;
 
-function verifierCreneaux(menu: MenuCompose): Probleme[] {
+/** « 0-lunch » : le déjeuner du lundi. */
+export const cleCreneau = (jour: number, slot: string) => `${jour}-${slot}`;
+
+/** Les créneaux à remplir depuis ce repas jusqu'à dimanche soir ; sans début, toute la semaine. */
+export function creneauxDepuis(debut: DebutMenu = { jour: 0, slot: "lunch" }): ReadonlySet<string> {
+  const creneaux = Array.from({ length: JOURSSEMAINE }, (_, jour) => jour).flatMap((jour) =>
+    SLOTS.map((slot) => cleCreneau(jour, slot)),
+  );
+  return new Set(creneaux.slice(debut.jour * SLOTS.length + SLOTS.indexOf(debut.slot)));
+}
+
+/** Chaque créneau attendu est rempli une fois, et aucun autre. */
+function verifierCreneaux(
+  menu: MenuCompose,
+  attendus: ReadonlySet<string> = creneauxDepuis(),
+): Probleme[] {
   const problemes: Probleme[] = [];
-  if (menu.repas.length !== JOURSSEMAINE * SLOTS.length) {
+  if (menu.repas.length !== attendus.size) {
     problemes.push({
       code: "NOMBREREPAS",
-      message: `Le menu doit compter ${JOURSSEMAINE * SLOTS.length} repas.`,
+      message: `Le menu doit compter ${attendus.size} repas.`,
     });
   }
   for (let jour = 0; jour < JOURSSEMAINE; jour++) {
     for (const slot of SLOTS) {
       const nombre = menu.repas.filter((r) => r.jour === jour && r.slot === slot).length;
-      if (nombre !== 1) {
+      if (nombre !== Number(attendus.has(cleCreneau(jour, slot)))) {
         problemes.push({
           code: "NOMBREREPAS",
           message: `Le ${slot === "lunch" ? "déjeuner" : "dîner"} du jour ${jour + 1} doit apparaître une fois.`,
@@ -186,7 +208,7 @@ export function verifierMenu(
   options: OptionsVerification = {},
 ): Probleme[] {
   const parId = new Map(recettes.map((r) => [r.id, r]));
-  const problemes = verifierCreneaux(menu);
+  const problemes = verifierCreneaux(menu, options.creneauxAttendus);
   const cuisinees = new Set<string>();
 
   menu.repas.forEach((repas, indice) => {
@@ -203,7 +225,7 @@ export function verifierMenu(
       problemes.push(...verifierReste(menu, repas, parametres.personnes, options));
       return;
     }
-    if (cuisinees.has(repas.recetteId)) {
+    if (cuisinees.has(repas.recetteId) && !options.repetitionsAcceptees?.has(repas.recetteId)) {
       problemes.push({
         code: "RECETTEREPETEE",
         message: `La recette du ${nomCreneau(repas)} est déjà au menu.`,

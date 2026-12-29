@@ -12,6 +12,8 @@ import {
   TRANSCRIPTIONURL,
   VOCALINDISPONIBLE,
   VOCALOCTETSMAX,
+  VOCAUXPARJOUR,
+  limiteVocal,
   transcrire,
   typeVocal,
   verifierVocal,
@@ -28,6 +30,7 @@ const reponseJson = (corps: unknown, status = 200) =>
 beforeEach(() => {
   vi.stubEnv("GROQAPIKEY", "cle-de-test");
   mocks.exigerEcriture.mockReset();
+  limiteVocal.reinitialiser("h1");
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -112,6 +115,20 @@ describe("POST /api/chat/vocal", () => {
     const reponse = await POST(requete(vocal()));
     expect(reponse.status).toBe(403);
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("au-delà de la limite du jour : 429, Groq n'est plus appelé, les autres foyers continuent", async () => {
+    mocks.exigerEcriture.mockResolvedValue({ householdId: "h1", acces: "proprietaire" });
+    const fetchFn = vi.fn().mockImplementation(async () => reponseJson({ text: "Bonjour" }));
+    vi.stubGlobal("fetch", fetchFn);
+    for (let i = 0; i < VOCAUXPARJOUR; i++) {
+      expect((await POST(requete(vocal()))).status).toBe(200);
+    }
+    expect((await POST(requete(vocal()))).status).toBe(429);
+    expect(fetchFn).toHaveBeenCalledTimes(VOCAUXPARJOUR);
+
+    mocks.exigerEcriture.mockResolvedValue({ householdId: "h2", acces: "proprietaire" });
+    expect((await POST(requete(vocal()))).status).toBe(200);
   });
 
   it("sans audio : 400", async () => {

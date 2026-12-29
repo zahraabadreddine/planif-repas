@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { ZodError } from "zod";
 import type { SessionVerifiee } from "@/lib/auth/garde";
 import { prisma } from "@/lib/db";
 import { ErreurApi } from "@/lib/erreurs";
@@ -36,6 +37,10 @@ export type ResultatOrchestration = {
   tokensIn: number;
   tokensOut: number;
 };
+
+/** Sans aucune clé d'IA, Umi le dit et montre ce qui marche sans elle (ENF-03). */
+export const SANSIA =
+  "Je suis Umi, mais je ne peux pas discuter pour le moment. Sans moi, tu peux quand même préparer ton menu depuis l'écran Menu, voir tes courses et ton stock, ou trouver un plat rapide avec « Pas le temps ? ».";
 
 const MESSAGESHISTORIQUEMAX = 20;
 
@@ -329,6 +334,15 @@ export function construireMessagesApi(
 
 // --- Boucle réelle (API Anthropic) ---
 
+/** La cause d'une panne de l'IA (clé, crédit, modèle), pour l'équipe : jamais la clé ni les messages. */
+function journaliserPanneIA(erreur: unknown) {
+  if (erreur instanceof Anthropic.APIError) {
+    console.error(`API Claude indisponible : ${erreur.message.slice(0, 300)}`);
+    return;
+  }
+  console.error("API Claude indisponible :", erreur instanceof Error ? erreur.name : "inconnue");
+}
+
 async function boucleReelle(
   session: SessionVerifiee,
   conversationId: string,
@@ -354,7 +368,7 @@ async function boucleReelle(
         tools: outils,
         messages: messagesCourants,
       });
-    } catch {
+    } catch (erreur) {
       if (tour === 0) {
         try {
           reponse = await client.messages.create({
@@ -365,10 +379,12 @@ async function boucleReelle(
             tools: outils,
             messages: messagesCourants,
           });
-        } catch {
+        } catch (secondeErreur) {
+          journaliserPanneIA(secondeErreur);
           throw new ErreurApi("ERREURSERVEUR", "L'assistant est momentanément indisponible.");
         }
       } else {
+        journaliserPanneIA(erreur);
         throw new ErreurApi("ERREURSERVEUR", "L'assistant est momentanément indisponible.");
       }
     }
@@ -451,7 +467,7 @@ async function boucleReelleStream(
       });
 
       reponse = await stream.finalMessage();
-    } catch {
+    } catch (erreur) {
       if (tour === 0) {
         try {
           const stream = client.messages.stream({
@@ -467,10 +483,12 @@ async function boucleReelleStream(
             flux.ajouter(delta);
           });
           reponse = await stream.finalMessage();
-        } catch {
+        } catch (secondeErreur) {
+          journaliserPanneIA(secondeErreur);
           throw new ErreurApi("ERREURSERVEUR", "L'assistant est momentanément indisponible.");
         }
       } else {
+        journaliserPanneIA(erreur);
         throw new ErreurApi("ERREURSERVEUR", "L'assistant est momentanément indisponible.");
       }
     }
@@ -537,6 +555,16 @@ export function argumentsAvecSurnoms(input: unknown, table: TableSurnoms): unkno
 }
 
 /**
+ * Ce que l'IA lit quand un outil échoue : nos messages en français, ou les arguments à corriger.
+ * Une erreur de la base ou du code reste sur le serveur : elle peut contenir des données (règle 7).
+ */
+function messageErreurOutil(nom: string, err: unknown): string {
+  if (err instanceof ErreurApi || err instanceof ZodError) return err.message;
+  console.error(`Échec de l'outil ${nom}`, err instanceof Error ? err.name : "erreur inconnue");
+  return "Cet outil ne répond pas pour le moment. Dis-le simplement à la famille.";
+}
+
+/**
  * Exécute un outil demandé par l'IA, quel que soit le fournisseur : arguments remis en surnoms puis
  * vérifiés par zod, résultat ou erreur anonymisé avant de repartir vers l'IA (règles 1 et 7).
  */
@@ -568,7 +596,7 @@ export async function executerOutil(
     const resultat = await outil.executer(session, input, { conversationId, afficher });
     return { contenu: remplacerSurnoms(JSON.stringify(resultat), table), erreur: false };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Erreur interne de l'outil";
+    const message = messageErreurOutil(appel.nom, err);
     return { contenu: remplacerSurnoms(JSON.stringify({ erreur: message }), table), erreur: true };
   }
 }
@@ -707,7 +735,7 @@ async function boucleSimulee(
   for (let tour = 0; tour < MAXTOURSOUTILS; tour++) {
     const reponse = prochaineReponseSimulee();
     if (!reponse) {
-      return { texte: "Je suis Umi, ton assistant cuisine. Comment puis-je t'aider ?" };
+      return { texte: SANSIA };
     }
 
     if (!reponse.outils || reponse.outils.length === 0) {
@@ -747,5 +775,5 @@ async function boucleSimulee(
     }
   }
 
-  return { texte: "Je suis Umi, ton assistant cuisine. Comment puis-je t'aider ?" };
+  return { texte: SANSIA };
 }

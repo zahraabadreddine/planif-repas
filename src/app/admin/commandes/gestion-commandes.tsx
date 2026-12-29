@@ -14,6 +14,8 @@ type Commande = {
   deliveryFeeFcfa: number;
   createdAt: string;
   household: string;
+  type: string;
+  adresseClient: string | null;
   point: Point;
   driver: { id: string; name: string } | null;
   items: Item[];
@@ -160,6 +162,11 @@ export function GestionCommandes({
 
             {ouvert === c.id && (
               <div className="mt-3 border-t border-sable pt-3">
+                <p className="mb-1.5 text-sm font-bold text-foret">
+                  {c.type === "pickup"
+                    ? "Retrait sur place"
+                    : `Livrer à : ${c.adresseClient ?? "adresse non précisée"}`}
+                </p>
                 <p className="text-xs text-canard">{c.point.address}</p>
                 {c.point.phone && <p className="mt-0.5 text-xs text-cacao">Tél : {c.point.phone}</p>}
 
@@ -170,7 +177,7 @@ export function GestionCommandes({
                       <span className="text-foret">
                         {item.name} — {item.quantity} {item.unit}
                       </span>
-                      <span className="font-bold text-cacao">{fcfa(item.priceFcfa * item.quantity)}</span>
+                      <span className="font-bold text-cacao">{fcfa(item.priceFcfa)}</span>
                     </div>
                   ))}
                 </div>

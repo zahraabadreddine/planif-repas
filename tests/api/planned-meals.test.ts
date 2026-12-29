@@ -168,6 +168,23 @@ beforeEach(() => {
 });
 
 describe("PATCH /api/planned-meals/[id]", () => {
+  it("garde le plat à côté et son coût quand le repas change", async () => {
+    const repas = trouve(LUNDIMIDI);
+    const aCote = {
+      ...repas.mealPlan.meals[0],
+      id: "20000000-0000-4000-8000-000000000099",
+      recipeId: idRecette(10),
+      course: "à côté",
+    };
+    repas.mealPlan.meals.push(aCote);
+    prisma.plannedMeal.findFirst.mockResolvedValue(repas);
+    const reponse = await remplacer(requete({ recipeId: idRecette(9) }), contexte(LUNDIMIDI));
+    expect(reponse.status).toBe(200);
+    expect(misesAJour().map((m) => m.id)).toEqual([LUNDIMIDI]);
+    // 16 800 pour la semaine, et 4 × 300 pour le plat à côté
+    expect(prisma.mealPlan.update.mock.calls[0][0].data).toEqual({ estimatedCostFcfa: 18000 });
+  });
+
   it("refuse une personne non connectée (401)", async () => {
     exigerEcriture.mockRejectedValue(new ErreurApi("NONCONNECTE"));
     const reponse = await remplacer(requete({ recipeId: idRecette(9) }), contexte(LUNDIMIDI));

@@ -102,6 +102,13 @@ export function gererErreur(erreur: unknown): NextResponse<CorpsErreur> {
     }
     return reponseErreur("DONNEESINVALIDES", undefined, champs);
   }
+  const codePrisma = (erreur as { code?: unknown } | null)?.code;
+  if (codePrisma === "P2003") {
+    return reponseErreur("DONNEESINVALIDES", "Cet élément est encore utilisé ailleurs.");
+  }
+  if (codePrisma === "P2002") {
+    return reponseErreur("DONNEESINVALIDES", "Cet élément existe déjà.");
+  }
   console.error(
     "Erreur inattendue dans une route API",
     erreur instanceof Error ? erreur.message : String(erreur),

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { ErreurApi } from "@/lib/erreurs";
 
 // Règle 7 : aucun surnom de membre n'est envoyé à l'IA, ni dans le message, ni dans l'historique,
 // ni dans les résultats d'outils ; la famille revoit ses surnoms à l'affichage.
@@ -23,7 +24,7 @@ vi.mock("@/lib/agent/tools", () => ({
         description: "Outil de test",
         schema: z.object({}),
         executer: async () => {
-          throw new Error("Zoé ne peut pas manger ce plat.");
+          throw new ErreurApi("DONNEESINVALIDES", "Zoé ne peut pas manger ce plat.");
         },
       },
     ],

@@ -102,6 +102,7 @@ export function DeliveryClient({ points }: Props) {
   const [isPending, startTransition] = useTransition();
   const [commandeOk, setCommandeOk] = useState<string | null>(null);
   const [erreurCommande, setErreurCommande] = useState<string | null>(null);
+  const [adresse, setAdresse] = useState("");
 
   const panierActif = useMemo(
     () => (pointSelectionne ? panierParPoint[pointSelectionne] : undefined) ?? {} as Record<string, number>,
@@ -113,6 +114,11 @@ export function DeliveryClient({ points }: Props) {
   const commander = useCallback(async () => {
     if (!pointActif || nbArticles === 0) return;
     setErreurCommande(null);
+    const adresseNette = adresse.trim();
+    if (choixLivraison === "delivery" && adresseNette.length < 5) {
+      setErreurCommande("Indique l'adresse de livraison.");
+      return;
+    }
     const items = Object.entries(panierActif).map(([ingredientId, qty]) => {
       const p = pointActif.produits.find((pr) => pr.ingredientId === ingredientId)!;
       return { ingredientId, unitId: p.unitId, quantity: qty };
@@ -126,12 +132,13 @@ export function DeliveryClient({ points }: Props) {
           deliveryPointId: pointActif.id,
           type: choixLivraison,
           paymentMethod: "cash",
+          ...(choixLivraison === "delivery" ? { address: adresseNette } : {}),
           items,
         }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message ?? "Erreur lors de la commande");
+        throw new Error(data?.error?.message ?? "Erreur lors de la commande");
       }
       const data = await res.json();
       setCommandeOk(data.id);
@@ -143,7 +150,7 @@ export function DeliveryClient({ points }: Props) {
     } catch (e) {
       setErreurCommande(e instanceof Error ? e.message : "Erreur inconnue");
     }
-  }, [pointActif, panierActif, nbArticles, choixLivraison]);
+  }, [pointActif, panierActif, nbArticles, choixLivraison, adresse]);
 
   const totalPanier = useMemo(() => {
     if (!pointActif) return 0;
@@ -179,7 +186,7 @@ export function DeliveryClient({ points }: Props) {
         <button
           onClick={() => setMode("carte")}
           className={cx(
-            "press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-extrabold transition-colors",
+            "press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-extrabold transition-colors",
             mode === "carte" ? "bg-palme text-creme" : "bg-sable text-puce",
           )}
         >
@@ -188,7 +195,7 @@ export function DeliveryClient({ points }: Props) {
         <button
           onClick={() => setMode("liste")}
           className={cx(
-            "press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-extrabold transition-colors",
+            "press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-extrabold transition-colors",
             mode === "liste" ? "bg-palme text-creme" : "bg-sable text-puce",
           )}
         >
@@ -307,7 +314,7 @@ export function DeliveryClient({ points }: Props) {
               <button
                 onClick={() => setChoixLivraison("delivery")}
                 className={cx(
-                  "press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-bold transition-colors",
+                  "press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-bold transition-colors",
                   choixLivraison === "delivery" ? "bg-sirop text-creme" : "bg-sable text-puce",
                 )}
               >
@@ -316,7 +323,7 @@ export function DeliveryClient({ points }: Props) {
               <button
                 onClick={() => setChoixLivraison("pickup")}
                 className={cx(
-                  "press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-bold transition-colors",
+                  "press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px_18px_16px_12px] text-sm font-bold transition-colors",
                   choixLivraison === "pickup" ? "bg-sirop text-creme" : "bg-sable text-puce",
                 )}
               >
@@ -325,9 +332,24 @@ export function DeliveryClient({ points }: Props) {
             </div>
 
             {choixLivraison === "delivery" && (
-              <p className="mt-2 text-center font-hand text-sm text-cacao">
-                Frais de livraison : {fcfa(pointActif.deliveryFeeFcfa)}
-              </p>
+              <>
+                <p className="mt-2 text-center font-hand text-sm text-cacao">
+                  Frais de livraison : {fcfa(pointActif.deliveryFeeFcfa)}
+                </p>
+                <label className="mt-3 block text-sm font-bold text-puce" htmlFor="adresse-livraison">
+                  Adresse de livraison
+                </label>
+                <input
+                  id="adresse-livraison"
+                  type="text"
+                  value={adresse}
+                  onChange={(e) => setAdresse(e.target.value)}
+                  maxLength={200}
+                  autoComplete="street-address"
+                  placeholder="Quartier, rue, repère"
+                  className="mt-1 h-11 w-full rounded-[10px_14px_12px_8px] bg-sable/60 px-3 text-sm text-foret outline-none ring-1 ring-cacao/20 focus:ring-palme"
+                />
+              </>
             )}
 
             {/* Produits disponibles */}
@@ -377,7 +399,7 @@ export function DeliveryClient({ points }: Props) {
                             <>
                               <button
                                 onClick={() => ajusterQuantite(pointActif.id, produit.ingredientId, -1)}
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-sable text-sm font-bold text-puce"
+                                className="flex h-11 w-11 items-center justify-center rounded-full bg-sable text-sm font-bold text-puce"
                               >
                                 −
                               </button>
@@ -385,7 +407,7 @@ export function DeliveryClient({ points }: Props) {
                               <button
                                 onClick={() => ajusterQuantite(pointActif.id, produit.ingredientId, 1)}
                                 disabled={qte >= produit.quantity}
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-palme text-sm font-bold text-creme disabled:opacity-40"
+                                className="flex h-11 w-11 items-center justify-center rounded-full bg-palme text-sm font-bold text-creme disabled:opacity-40"
                               >
                                 +
                               </button>
@@ -393,7 +415,7 @@ export function DeliveryClient({ points }: Props) {
                           ) : (
                             <button
                               onClick={() => ajusterQuantite(pointActif.id, produit.ingredientId, 1)}
-                              className="flex h-8 items-center gap-1 rounded-[10px_14px_12px_8px] bg-palme px-3 text-xs font-bold text-creme"
+                              className="flex h-11 items-center gap-1 rounded-[10px_14px_12px_8px] bg-palme px-3 text-xs font-bold text-creme"
                             >
                               + Ajouter
                             </button>

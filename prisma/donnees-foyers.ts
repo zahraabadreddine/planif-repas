@@ -284,6 +284,21 @@ export const compteAminata: CompteDepart = {
       { ingredient: "Oignon", quantity: 1, unit: "tas", location: "pantry", acheteIlYaJours: 3 },
       { ingredient: "Riz", quantity: 2, unit: "kg", location: "pantry", acheteIlYaJours: 3 },
       { ingredient: "Œufs", quantity: 6, unit: "pièce", location: "pantry", acheteIlYaJours: 2 },
+      // Sans huile ni sel, aucune recette n'est faisable et le mode urgence ne propose rien
+      {
+        ingredient: "Huile végétale",
+        quantity: 1,
+        unit: "bouteille de 1 l",
+        location: "pantry",
+        acheteIlYaJours: 3,
+      },
+      {
+        ingredient: "Sel",
+        quantity: 1,
+        unit: "sachet de 500 g",
+        location: "pantry",
+        acheteIlYaJours: 3,
+      },
     ],
   },
 };

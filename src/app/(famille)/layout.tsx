@@ -2,12 +2,11 @@ import { redirect } from "next/navigation";
 import { BottomNav } from "@/components/barre-navigation";
 import { UrgencyButton } from "@/components/bouton-urgence";
 import { CoqueMobile } from "@/components/coque-mobile";
-import { auth } from "@/lib/auth/config";
+import { sessionOuNull } from "@/lib/auth/garde";
 
 /** Écrans principaux : réservés aux comptes connectés, avec la barre de navigation du bas. */
 export default async function TabsLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/connexion");
+  if (!(await sessionOuNull())) redirect("/connexion");
 
   return (
     <CoqueMobile>

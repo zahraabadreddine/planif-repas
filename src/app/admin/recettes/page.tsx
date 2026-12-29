@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { messageErreur } from "@/lib/admin/erreur";
+import { FormulaireRecette } from "./formulaire";
 import { PageHeader } from "@/components/titre-page";
 import { cx } from "@/lib/format";
 
@@ -33,7 +35,12 @@ export default function AdminRecettesPage() {
   async function supprimer(id: string) {
     if (!confirm("Supprimer cette recette ?")) return;
     const r = await fetch(`/api/admin/recipes/${id}`, { method: "DELETE" });
-    if (r.ok) setRecettes((prev) => prev.filter((rec) => rec.id !== id));
+    if (r.ok) {
+      setErreur("");
+      setRecettes((prev) => prev.filter((rec) => rec.id !== id));
+      return;
+    }
+    setErreur(await messageErreur(r));
   }
 
   async function basculerValidation(rec: Recette) {
@@ -60,6 +67,8 @@ export default function AdminRecettesPage() {
   return (
     <>
       <PageHeader overline="Administration" title="Recettes" />
+
+      <FormulaireRecette onAjout={(cree: Recette) => setRecettes((prev) => [cree, ...prev])} />
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {(["toutes", "validees", "en-attente"] as const).map((f) => {

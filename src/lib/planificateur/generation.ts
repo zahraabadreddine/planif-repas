@@ -11,12 +11,18 @@ import {
 } from "@/lib/catalogue/recettes";
 import { coutRecette } from "@/lib/catalogue/cout";
 import { genererListe, type ListeEnregistree } from "@/lib/courses/generation";
+import { fcfa } from "@/lib/format";
 import { listerMembres } from "@/lib/foyer/membres";
+import { lirePetitDejeuner } from "@/lib/foyer/petit-dejeuner";
 import type { Note } from "@/lib/validation/note";
-import { composerMenu, type ParametresComposition } from "./composition";
+import { creneauxSeul } from "./accompagnement";
+import { JOURSSEMAINE, type ParametresComposition } from "./composition";
+import { debutDeSemaine } from "./debut";
+import { composerDansLeBudget, creerCoutPanier, type MenuDansLeBudget } from "./panier";
+import { composerPetitsDejeuners, goutDe, type PetitsDejeuners } from "./petit-dejeuner";
 import { equipementManquant, incompatibilites, restrictionsDuFoyer } from "./filtres";
 import { classer, ingredientPrincipal, JOURSVARIETE, type RecetteANoter } from "./score";
-import { verifierMenu, type RecetteAVerifier } from "./verification";
+import { creneauxDepuis, verifierMenu, type RecetteAVerifier } from "./verification";
 import { lundiCourant, menuCourant, menuDeLaSemaine } from "./semaines";
 
 // Menu de la semaine (EF-06) : filtres durs, notation, composition, vérification, puis brouillon.
@@ -29,7 +35,8 @@ export type RepasEnregistre = {
   servings: number;
   status: MealStatus;
   leftoverFromId: string | null;
-  // Plat d'un repas de fête (entrée, plat, accompagnement, dessert), sinon null
+  // Plat d'un repas de fête (entrée, plat, accompagnement, dessert), « à côté » pour une entrée
+  // gardée avec un repas ordinaire, sinon null
   course: string | null;
   recipe: { id: string; title: string; minutes: number; coutFcfa: number };
 };
@@ -113,15 +120,20 @@ function decaler(date: Date, jours: number): Date {
 export const ingredientsAFiltrer = (recette: LigneRecette) =>
   recette.ingredients.map((l) => l.ingredient);
 
-/** Une recette du catalogue, sous les formes attendues par la notation et la vérification. */
+/**
+ * Une recette du catalogue, sous les formes attendues par la notation et la vérification.
+ * Une entrée ou un dessert ne fait pas un repas : ses créneaux de midi et du soir sont retirés,
+ * sauf si elle est déjà au menu (un ancien menu doit rester modifiable).
+ */
 export function versCandidate(
   recette: LigneRecette,
   maintenant: Date,
+  dejaAuMenu = false,
 ): RecetteAVerifier & RecetteANoter {
   const sansPrincipal = {
     id: recette.id,
     cuisine: recette.cuisine,
-    mealTypes: recette.mealTypes,
+    mealTypes: dejaAuMenu ? recette.mealTypes : creneauxSeul(recette),
     minutes: recette.prepMinutes + recette.cookMinutes,
     coutParPortionFcfa: coutRecette(lignesPourCout(recette), recette.servings, maintenant)
       .parPersonneFcfa,
@@ -134,6 +146,16 @@ export function versCandidate(
   return { ...sansPrincipal, principal: ingredientPrincipal(sansPrincipal) };
 }
 
+/** Nombre de jours entre la dernière fois où chaque recette a été servie et le début de la semaine. */
+function joursDepuis(recents: { recipeId: string; date: Date }[], weekStart: Date) {
+  const jours = new Map<string, number>();
+  for (const { recipeId, date } of recents) {
+    const ecart = Math.round((weekStart.getTime() - date.getTime()) / (24 * 60 * 60 * 1000));
+    jours.set(recipeId, Math.min(ecart, jours.get(recipeId) ?? Infinity));
+  }
+  return jours;
+}
+
 export async function chargerContexte(householdId: string, weekStart: Date) {
   const [foyer, stock, recents, notes] = await Promise.all([
     prisma.household.findUnique({ where: { id: householdId } }),
@@ -143,7 +165,7 @@ export async function chargerContexte(householdId: string, weekStart: Date) {
         mealPlan: { householdId },
         date: { gte: decaler(weekStart, -JOURSVARIETE), lt: weekStart },
       },
-      select: { recipeId: true },
+      select: { recipeId: true, date: true },
     }),
     prisma.dishRating.findMany({ where: { householdId } }),
   ]);
@@ -153,7 +175,7 @@ export async function chargerContexte(householdId: string, weekStart: Date) {
     equipement: listeDeTextes.parse(foyer.equipment),
     cuisinesPreferees: listeDeTextes.parse(foyer.cuisinesPreferred),
     aConsommerVite: new Set(stock.map((s) => s.ingredientId)),
-    servieRecemment: new Set(recents.map((r) => r.recipeId)),
+    servieRecemment: joursDepuis(recents, weekStart),
     notes: new Map(
       notes
         .filter((n) => n.rating >= 1 && n.rating <= 3)
@@ -191,22 +213,35 @@ async function noteLisible(note: string | null): Promise<string | null> {
   return noteAvecNoms(note, new Map(ingredients.map((i) => [i.id, i.name])));
 }
 
+const PASDEPETITDEJEUNER = {
+  recettes: "Pas de petit déjeuner cette semaine : aucune recette du matin ne convient au foyer.",
+  budget:
+    "Pas de petit déjeuner cette semaine : le budget couvre seulement les midis et les soirs.",
+};
+
 /** Génère le brouillon du menu de la semaine ; un brouillon existant pour cette semaine est remplacé. */
 export async function genererMenu(
   session: SessionVerifiee,
   weekStart: Date,
 ): Promise<MenuEnregistre> {
   const householdId = exigerFoyer(session);
-  const [recettes, membres, contexte] = await Promise.all([
+  const [recettes, membres, contexte, choixMatin, stock] = await Promise.all([
     chargerRecettes(),
     listerMembres(session),
     chargerContexte(householdId, weekStart),
+    lirePetitDejeuner(session),
+    prisma.stockItem.findMany({
+      where: { householdId, status: { in: ["ok", "useSoon"] } },
+      include: { unit: true },
+    }),
   ]);
+  const { debut, premierMatin } = debutDeSemaine(weekStart);
   const restrictions = restrictionsDuFoyer(membres);
   const parametres: ParametresComposition = {
     personnes: Math.max(1, membres.length),
     weekStart,
     budgetFcfa: contexte.budgetFcfa,
+    debut,
   };
 
   // Filtres durs (règle 2) : faits par le code avant toute notation
@@ -228,11 +263,92 @@ export async function genererMenu(
     cuisinesPreferees: contexte.cuisinesPreferees,
   });
 
-  const resultat = composerMenu(classees, parametres);
+  // Petits déjeuners : leur coût le plus bas est réservé avant de composer les midis et les soirs.
+  // Si le budget ne suffit pas pour tout, les midis et les soirs passent d'abord.
+  const tags = new Map(recettes.map((r) => [r.id, r.tags]));
+  const duMatin = classees.map((c) => ({ ...c, gout: goutDe(tags.get(c.id) ?? []) }));
+  const optionsMatin =
+    choixMatin && choixMatin !== "non" && premierMatin < JOURSSEMAINE
+      ? { personnes: parametres.personnes, weekStart, choix: choixMatin, premierJour: premierMatin }
+      : null;
+  const matinsEconomiques =
+    optionsMatin && composerPetitsDejeuners(duMatin, { ...optionsMatin, economique: true });
+  const notes: string[] = [];
+  if (optionsMatin && !matinsEconomiques) notes.push(PASDEPETITDEJEUNER.recettes);
+
+  const coutPanier = creerCoutPanier(
+    recettes,
+    stock.map((s) => ({
+      ingredientId: s.ingredientId,
+      grams: s.quantity * s.unit.gramsEquivalent,
+    })),
+    maintenant,
+  );
+  const repasDuMatin = (choisis: PetitsDejeuners | null) =>
+    (choisis?.repas ?? []).map((m) => ({
+      recetteId: m.recetteId,
+      portions: parametres.personnes,
+    }));
+  const composer = (choisis: PetitsDejeuners | null) =>
+    composerDansLeBudget(
+      classees,
+      { ...parametres, budgetFcfa: parametres.budgetFcfa - (choisis?.totalFcfa ?? 0) },
+      {
+        budgetCoursesFcfa: parametres.budgetFcfa,
+        coutPanier,
+        autresRepas: repasDuMatin(choisis),
+        recentes: new Set(
+          [...contexte.servieRecemment].filter(([, jours]) => jours <= 21).map(([id]) => id),
+        ),
+      },
+    );
+  const depasse = (r: MenuDansLeBudget) => !r.ok || r.coursesFcfa > parametres.budgetFcfa;
+
+  let matins: PetitsDejeuners | null = matinsEconomiques;
+  let resultat = composer(matins);
+  if (matins && depasse(resultat)) {
+    const sansMatins = composer(null);
+    if (sansMatins.ok) {
+      matins = null;
+      resultat = sansMatins;
+      notes.push(PASDEPETITDEJEUNER.budget);
+    }
+  }
   if (!resultat.ok) throw new ErreurApi(resultat.code);
   const { menu } = resultat;
+  if (matins && optionsMatin) {
+    // Plus varié si le budget qui reste le permet
+    const varies = composerPetitsDejeuners(duMatin, {
+      ...optionsMatin,
+      dejaServies: new Set(menu.repas.map((r) => r.recetteId)),
+    });
+    if (
+      varies &&
+      menu.totalFcfa + varies.totalFcfa <= parametres.budgetFcfa &&
+      coutPanier([...menu.repas, ...repasDuMatin(varies)]) <= parametres.budgetFcfa
+    ) {
+      matins = varies;
+    }
+    if (matins.autreGout) {
+      notes.push("Certains matins ne sont pas du goût choisi, faute de recettes adaptées.");
+    }
+  }
+  if (menu.principauxRepetes.length > 0) {
+    const noms = nomsIngredients(
+      menu.principauxRepetes,
+      recettes.map((r) => ({ ingredients: r.ingredients.map((l) => l.ingredient) })),
+    );
+    notes.push(`Servi deux fois faute d'assez de recettes : ${noms.join(", ")}.`);
+  }
+  const coursesFcfa = coutPanier([...menu.repas, ...repasDuMatin(matins)]);
+  if (coursesFcfa > parametres.budgetFcfa) {
+    notes.push(
+      `Les courses coûteront environ ${fcfa(coursesFcfa)}, plus que ton budget : il faut acheter des paquets entiers (huile, sel, riz…). Ce qui reste servira les semaines suivantes.`,
+    );
+  }
   // Ne devrait jamais arriver : la composition respecte déjà ces règles
-  if (verifierMenu(menu, candidates, restrictions, parametres).length > 0) {
+  const creneauxAttendus = creneauxDepuis(debut);
+  if (verifierMenu(menu, candidates, restrictions, parametres, { creneauxAttendus }).length > 0) {
     throw new ErreurApi("ERREURSERVEUR");
   }
 
@@ -242,14 +358,8 @@ export async function genererMenu(
       data: {
         householdId,
         weekStart,
-        estimatedCostFcfa: menu.totalFcfa,
-        generationNotes:
-          menu.principauxRepetes.length > 0
-            ? `Servi deux fois faute d'assez de recettes : ${nomsIngredients(
-                menu.principauxRepetes,
-                recettes.map((r) => ({ ingredients: r.ingredients.map((l) => l.ingredient) })),
-              ).join(", ")}.`
-            : null,
+        estimatedCostFcfa: menu.totalFcfa + (matins?.totalFcfa ?? 0),
+        generationNotes: notes.length > 0 ? notes.join(" ") : null,
       },
     });
     // Un repas de restes pointe vers le dîner d'origine, créé avant lui
@@ -266,6 +376,17 @@ export async function genererMenu(
         },
       });
       ids.push(cree.id);
+    }
+    for (const matin of matins?.repas ?? []) {
+      await tx.plannedMeal.create({
+        data: {
+          mealPlanId: plan.id,
+          recipeId: matin.recetteId,
+          date: decaler(weekStart, matin.jour),
+          slot: "breakfast",
+          servings: parametres.personnes,
+        },
+      });
     }
     return plan.id;
   });

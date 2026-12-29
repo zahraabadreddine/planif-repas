@@ -3,22 +3,35 @@ import { z } from "zod";
 import { exigerEcriture, exigerSession } from "@/lib/auth/garde";
 import { gererErreur, ErreurApi } from "@/lib/erreurs";
 import { prisma } from "@/lib/db";
+import { QUANTITEMAX } from "@/lib/validation/stock";
 import { assignerChauffeurAutomatique } from "@/lib/assignation-chauffeur";
+import { crediterStockLivraison } from "@/lib/delivery/crediter-stock";
 
-const schemaCommande = z.object({
-  deliveryPointId: z.string().min(1),
-  type: z.enum(["delivery", "pickup"]),
-  paymentMethod: z.enum(["cash", "wave", "orange_money"]).default("cash"),
-  items: z
-    .array(
-      z.object({
-        ingredientId: z.string().min(1),
-        unitId: z.string().min(1),
-        quantity: z.number().positive(),
-      }),
-    )
-    .min(1),
-});
+const schemaCommande = z
+  .object({
+    deliveryPointId: z.uuid({ error: "Choisis un point de vente." }),
+    type: z.enum(["delivery", "pickup"]),
+    paymentMethod: z.enum(["cash", "wave", "orange_money"]).default("cash"),
+    address: z.string().trim().max(200).optional(),
+    items: z
+      .array(
+        z.object({
+          ingredientId: z.uuid({ error: "Choisis un produit." }),
+          unitId: z.uuid({ error: "Choisis une unité." }),
+          // Les points de vente vendent des unités entières (1 kg, 2 tas)
+          quantity: z
+            .number()
+            .int({ error: "La quantité doit être entière." })
+            .min(1, { error: "La quantité doit être positive." })
+            .max(QUANTITEMAX, { error: `${QUANTITEMAX} au maximum : vérifie la quantité.` }),
+        }),
+      )
+      .min(1),
+  })
+  .refine((c) => c.type !== "delivery" || (c.address ?? "").length >= 5, {
+    message: "Indique l'adresse de livraison.",
+    path: ["address"],
+  });
 
 type ItemAggrege = { ingredientId: string; unitId: string; quantity: number };
 
@@ -78,16 +91,22 @@ export async function POST(request: Request) {
         totalProduits += prixLigne;
         itemsAvecPrix.push({ ...item, priceFcfa: prixLigne });
 
-        await tx.deliveryStock.update({
+        // Décrémentation atomique : si une autre commande a pris le stock entre-temps, rien n'est modifié
+        const maj = await tx.deliveryStock.updateMany({
           where: {
-            deliveryPointId_ingredientId_unitId: {
-              deliveryPointId: body.deliveryPointId,
-              ingredientId: item.ingredientId,
-              unitId: item.unitId,
-            },
+            deliveryPointId: body.deliveryPointId,
+            ingredientId: item.ingredientId,
+            unitId: item.unitId,
+            quantity: { gte: item.quantity },
           },
           data: { quantity: { decrement: item.quantity } },
         });
+        if (maj.count !== 1) {
+          throw new ErreurApi(
+            "DONNEESINVALIDES",
+            "Stock insuffisant pour un des produits.",
+          );
+        }
       }
 
       const totalFcfa = totalProduits + fraisLivraison;
@@ -100,6 +119,7 @@ export async function POST(request: Request) {
           paymentMethod: body.paymentMethod,
           deliveryFeeFcfa: fraisLivraison,
           totalFcfa,
+          address: body.type === "delivery" ? body.address : null,
           status: body.type === "pickup" ? "delivered" : "pending",
           items: {
             create: itemsAvecPrix.map((item) => ({
@@ -111,6 +131,24 @@ export async function POST(request: Request) {
           },
         },
       });
+
+      // Retrait sur place : les produits sont remis tout de suite, le stock de la famille est crédité
+      if (body.type === "pickup") {
+        const unites = await tx.marketUnit.findMany({
+          where: { id: { in: itemsAgreges.map((i) => i.unitId) } },
+          select: { id: true, gramsEquivalent: true },
+        });
+        const grammes = new Map(unites.map((u) => [u.id, u.gramsEquivalent]));
+        await crediterStockLivraison(
+          tx,
+          session.householdId!,
+          commande.id,
+          itemsAgreges.map((item) => ({
+            ...item,
+            unit: { gramsEquivalent: grammes.get(item.unitId) ?? 0 },
+          })),
+        );
+      }
 
       return commande;
     });

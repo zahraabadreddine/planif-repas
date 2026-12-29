@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import type { SessionVerifiee } from "@/lib/auth/garde";
 import { ErreurApi } from "@/lib/erreurs";
 import { VILLE } from "@/lib/catalogue/recettes";
+import { lundiCourant, menuCourant } from "@/lib/planificateur/semaines";
 import { listeDeCourses, type IngredientPourListe } from "./liste";
 import { ajouterDepuisListe, retirerDepuisListe, type Conservation } from "@/lib/stock/achat-liste";
 
@@ -137,12 +138,8 @@ function chargerMenu(householdId: string, mealPlanId: string) {
   });
 }
 
-/** (Re)génère la liste du menu : l'ancienne liste, cochages compris, est remplacée. */
-export async function genererListe(
-  session: SessionVerifiee,
-  mealPlanId: string,
-): Promise<ListeEnregistree> {
-  const householdId = exigerFoyer(session);
+/** Calcule la liste du menu, stock déduit, sans rien enregistrer. */
+async function calculerListe(householdId: string, mealPlanId: string) {
   const [menu, stock] = await Promise.all([
     chargerMenu(householdId, mealPlanId),
     prisma.stockItem.findMany({
@@ -191,6 +188,24 @@ export async function genererListe(
     ingredients,
     new Date(),
   );
+  return { menu, details, liste };
+}
+
+/** Ce que coûteront les courses d'un menu pas encore validé : des paquets entiers, stock déduit. */
+export async function estimerCourses(
+  session: SessionVerifiee,
+  mealPlanId: string,
+): Promise<number> {
+  return (await calculerListe(exigerFoyer(session), mealPlanId)).liste.totalFcfa;
+}
+
+/** (Re)génère la liste du menu : l'ancienne liste, cochages compris, est remplacée. */
+export async function genererListe(
+  session: SessionVerifiee,
+  mealPlanId: string,
+): Promise<ListeEnregistree> {
+  const householdId = exigerFoyer(session);
+  const { menu, details, liste } = await calculerListe(householdId, mealPlanId);
 
   const enregistree = await prisma.$transaction(async (tx) => {
     await tx.shoppingList.deleteMany({ where: { mealPlanId: menu.id, householdId } });
@@ -230,14 +245,20 @@ export async function lireListe(session: SessionVerifiee, id: string): Promise<L
 
 export type ListeDuMenuActif = { menuId: string; liste: ListeEnregistree | null };
 
-/** Menu actif le plus récent du foyer de la session et sa liste ; null sans menu validé. */
+/**
+ * Menu validé du foyer de la session et sa liste : celui de la semaine en cours,
+ * sinon le prochain à venir, sinon le plus récent du passé ; null sans menu validé.
+ */
 export async function listeDuMenuActif(session: SessionVerifiee): Promise<ListeDuMenuActif | null> {
   if (!session.householdId) return null;
-  const menu = await prisma.mealPlan.findFirst({
+  const menus = await prisma.mealPlan.findMany({
     where: { householdId: session.householdId, status: "active" },
-    orderBy: { weekStart: "desc" },
     include: { shoppingList: { include: avecArticles } },
   });
+  const menu = menuCourant(
+    menus.map((m) => ({ ...m, weekStart: m.weekStart.toISOString().slice(0, 10) })),
+    lundiCourant(),
+  );
   if (!menu) return null;
   return { menuId: menu.id, liste: menu.shoppingList ? versListe(menu.shoppingList) : null };
 }

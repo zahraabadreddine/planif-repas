@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { SessionVerifiee } from "@/lib/auth/garde";
+import { roleACote } from "@/lib/planificateur/accompagnement";
 import { suggererRecettes } from "@/lib/stock/vider-frigo";
 import { lireAlimentsAutorises } from "@/lib/agent/idees-frigo";
 import { PORTIONSMAX } from "@/lib/validation/repas";
@@ -22,9 +23,12 @@ type Input = z.infer<typeof schema>;
 
 // Même logique que la page « Vider le frigo » : rien à acheter, quantités et allergies vérifiées par le code
 async function executer(session: SessionVerifiee, input: Input) {
-  const recettes = (await suggererRecettes(session, input.personnes)).filter(
+  const faisables = (await suggererRecettes(session, input.personnes)).filter(
     (r) => !input.maxMinutes || r.prepMinutes + r.cookMinutes <= input.maxMinutes,
   );
+  // Les plats complets d'abord : une entrée ne fait pas un repas à elle seule
+  const estComplet = (r: (typeof faisables)[number]) => roleACote(r.tags) === null;
+  const recettes = [...faisables.filter(estComplet), ...faisables.filter((r) => !estComplet(r))];
 
   if (recettes.length === 0) {
     // Les aliments interdits à un membre sont retirés par le code avant que l'IA les voie (règle 2)
@@ -47,8 +51,10 @@ async function executer(session: SessionVerifiee, input: Input) {
       titre: r.title,
       minutes: r.prepMinutes + r.cookMinutes,
       utiliseUnAlimentAUtiliserVite: r.utiliseUseSoon,
+      repasComplet: estComplet(r),
     })),
-    message: "Ces recettes se font entièrement avec le stock, sans rien acheter.",
+    message:
+      "Ces recettes se font entièrement avec le stock, sans rien acheter. Celles où repasComplet est false (entrée, accompagnement, dessert) ne se proposent pas seules comme repas.",
   };
 }
 

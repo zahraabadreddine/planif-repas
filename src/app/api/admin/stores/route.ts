@@ -8,11 +8,11 @@ import { magasinSchema } from "@/lib/validation/admin";
 export async function GET() {
   try {
     await exigerAdmin();
-    const magasins = await prisma.store.findMany({
-      include: { neighborhood: true },
-      orderBy: { name: "asc" },
-    });
-    return NextResponse.json({ stores: magasins });
+    const [magasins, quartiers] = await Promise.all([
+      prisma.store.findMany({ include: { neighborhood: true }, orderBy: { name: "asc" } }),
+      prisma.neighborhood.findMany({ orderBy: { name: "asc" } }),
+    ]);
+    return NextResponse.json({ stores: magasins, neighborhoods: quartiers });
   } catch (erreur) {
     return gererErreur(erreur);
   }

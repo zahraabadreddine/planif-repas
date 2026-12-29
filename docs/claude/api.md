@@ -32,7 +32,9 @@ Routes Next.js sous `src/app/api/`. Toutes exigent une session sauf `register` e
 | POST | `/api/meal-plans/generate` | Générer un menu brouillon (date de début de semaine) | EF-06 |
 | GET | `/api/meal-plans/current` | Menu de la semaine en cours | EF-06 |
 | POST | `/api/meal-plans/:id/activate` | Valider le menu et générer la liste | EF-06 |
+| PUT | `/api/household/breakfast` | Choix du petit déjeuner : sucré, salé, les deux ou non | EF-06 |
 | PATCH | `/api/planned-meals/:id` | Déplacer (ou échanger), remplacer, changer les portions : une seule sorte de changement par requête | EF-07 |
+| POST, DELETE | `/api/planned-meals/:id/side` | Garder une entrée à côté du repas, ou la retirer | EF-07 |
 | POST | `/api/planned-meals/:id/cooked` | Marquer cuisiné (déduit le stock) | EF-14 |
 | POST | `/api/planned-meals/:id/feedback` | Retour après repas | EF-18 |
 | POST | `/api/meal-plans/:id/shopping-list` | (Re)générer la liste | EF-09 |

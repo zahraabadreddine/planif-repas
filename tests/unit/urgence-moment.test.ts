@@ -117,10 +117,11 @@ describe("plats proposés selon le moment", () => {
     householdId: "h1",
     acces: "proprietaire",
   };
-  const plat = (title: string, mealTypes: string[]) => ({
+  const plat = (title: string, mealTypes: string[], tags: string[] = []) => ({
     id: title,
     title,
     mealTypes,
+    tags,
     prepMinutes: 5,
     cookMinutes: 5,
     utiliseUseSoon: false,
@@ -138,6 +139,8 @@ describe("plats proposés selon le moment", () => {
   it("sans moment précisé, le dîner comme avant", async () => {
     mocks.suggererRecettes.mockResolvedValue([
       plat("Bouillie", ["breakfast"]),
+      // Une entrée seule ne remplace pas un dîner
+      plat("Houmous", ["lunch", "dinner"], ["entrée"]),
       plat("Garba", ["dinner"]),
     ]);
     const options = await suggestionsUrgence(SESSION, 30);

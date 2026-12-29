@@ -13,7 +13,7 @@ import {
   type RecetteDepart,
 } from "./donnees-depart.ts";
 import { compteAdmin, compteAminata, comptesTest } from "./donnees-foyers.ts";
-import { ingredientsIa, recettesIa } from "./recettes-ia.ts";
+import { DOUBLONS, ingredientsIa, recettesIa } from "./recettes-ia.ts";
 import { afficherResultat, enregistrerCompte, enregistrerQuartiersEtMagasins } from "./foyers.ts";
 
 const ville = "Abidjan";
@@ -270,6 +270,12 @@ async function main() {
   for (const recette of recettes) {
     await enregistrerRecette(recette, catalogue);
   }
+
+  // Une base déjà remplie garde le doublon (d'anciens menus peuvent le citer), mais ne le propose plus
+  await prisma.recipe.updateMany({
+    where: { source: "team", title: { in: Object.keys(DOUBLONS) } },
+    data: { validated: false },
+  });
 
   const validees = recettes.filter((recette) => recette.validated).length;
   console.log(

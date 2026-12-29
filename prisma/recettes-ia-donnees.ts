@@ -273,7 +273,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["économique", "sauce", "petit-déjeuner"],
+    tags: ["salé", "économique", "sauce", "petit-déjeuner"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Igname", quantity: 1, unit: "kg" },
@@ -472,7 +472,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["rapide", "petit-déjeuner", "économique"],
+    tags: ["salé", "rapide", "petit-déjeuner", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Œufs", quantity: 8, unit: "pièce" },
@@ -503,7 +503,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["petit-déjeuner", "économique", "sans gluten"],
+    tags: ["sucré", "petit-déjeuner", "économique", "sans gluten"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Riz", quantity: 150, unit: "g" },
@@ -918,7 +918,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["petit-déjeuner", "rapide", "économique"],
+    tags: ["sucré", "petit-déjeuner", "rapide", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Semoule de blé", quantity: 120, unit: "g" },
@@ -1028,7 +1028,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "sans gluten"],
+    tags: ["entrée", "végétarien", "sans gluten"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Aubergine", quantity: 800, unit: "g" },
@@ -1175,7 +1175,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: false,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "rapide"],
+    tags: ["entrée", "salade", "végétarien", "rapide"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Pois chiches", quantity: 400, unit: "g" },
@@ -1253,7 +1253,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "snack", "économique"],
+    tags: ["entrée", "végétarien", "snack", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Pomme de terre", quantity: 800, unit: "g" },
@@ -1480,7 +1480,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 2,
-    tags: ["petit-déjeuner", "végétarien", "snack"],
+    tags: ["salé", "petit-déjeuner", "végétarien", "snack"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Farine de blé", quantity: 400, unit: "g" },
@@ -1516,7 +1516,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: false,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "rapide", "économique"],
+    tags: ["entrée", "salade", "végétarien", "rapide", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Chou", quantity: 500, unit: "g" },
@@ -1550,7 +1550,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: false,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "rapide"],
+    tags: ["entrée", "salade", "végétarien", "rapide"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Concombre", quantity: 600, unit: "g" },
@@ -1782,7 +1782,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "petit-déjeuner", "rapide"],
+    tags: ["salé", "végétarien", "petit-déjeuner", "rapide"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Pois chiches", quantity: 500, unit: "g" },
@@ -2125,7 +2125,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "rapide", "petit-déjeuner"],
+    tags: ["salé", "végétarien", "rapide", "petit-déjeuner"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Œufs", quantity: 8, unit: "pièce" },
@@ -2160,7 +2160,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "économique"],
+    tags: ["entrée", "salade", "végétarien", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Lentilles", quantity: 300, unit: "g" },
@@ -2196,7 +2196,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "économique"],
+    tags: ["entrée", "salade", "végétarien", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Pomme de terre", quantity: 800, unit: "g" },
@@ -2351,7 +2351,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 2,
-    tags: ["dessert", "végétarien"],
+    tags: ["sucré", "dessert", "végétarien"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Semoule de blé", quantity: 250, unit: "g" },
@@ -2391,7 +2391,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["dessert", "végétarien", "sans gluten"],
+    tags: ["sucré", "dessert", "végétarien", "sans gluten"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Riz", quantity: 150, unit: "g" },
@@ -2421,7 +2421,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 2,
-    tags: ["végétarien", "économique"],
+    tags: ["accompagnement", "végétarien", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Farine de blé", quantity: 500, unit: "g" },
@@ -2458,7 +2458,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "petit-déjeuner", "économique"],
+    tags: ["salé", "végétarien", "petit-déjeuner", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Haricots blancs", quantity: 500, unit: "g" },
@@ -2620,7 +2620,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien"],
+    tags: ["accompagnement", "végétarien"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Pomme de terre", quantity: 1, unit: "kg" },
@@ -2657,7 +2657,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["petit-déjeuner", "dessert", "végétarien"],
+    tags: ["sucré", "petit-déjeuner", "dessert", "végétarien"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Farine de blé", quantity: 250, unit: "g" },
@@ -2810,7 +2810,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "sans gluten"],
+    tags: ["entrée", "végétarien", "sans gluten"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Aubergine", quantity: 700, unit: "g" },
@@ -2849,7 +2849,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "économique"],
+    tags: ["entrée", "salade", "végétarien", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Carotte", quantity: 600, unit: "g" },
@@ -2926,7 +2926,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["salade", "végétarien", "sans gluten"],
+    tags: ["entrée", "salade", "végétarien", "sans gluten"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Poivron", quantity: 3, unit: "pièce" },
@@ -2965,7 +2965,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["soupe", "végétarien", "économique", "petit-déjeuner"],
+    tags: ["salé", "soupe", "végétarien", "économique", "petit-déjeuner"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Pois chiches", quantity: 400, unit: "g" },
@@ -3278,7 +3278,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "rapide", "sans gluten"],
+    tags: ["salé", "végétarien", "rapide", "sans gluten"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Œufs", quantity: 8, unit: "pièce" },
@@ -3440,7 +3440,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 1,
-    tags: ["végétarien", "rapide", "économique"],
+    tags: ["accompagnement", "végétarien", "rapide", "économique"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Chou", quantity: 800, unit: "g" },
@@ -3873,7 +3873,7 @@ export const nouvellesRecettes: RecetteDepart[] = [
     needsCooking: true,
     servings: 4,
     difficulty: 2,
-    tags: ["snack", "plat de rue", "petit-déjeuner", "végétarien"],
+    tags: ["sucré", "snack", "plat de rue", "petit-déjeuner", "végétarien"],
     reference: "Recette générée par IA, à valider.",
     ingredients: [
       { name: "Farine de blé", quantity: 500, unit: "g" },

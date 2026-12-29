@@ -6,17 +6,23 @@ import { CloseIcon, ClockIcon } from "./icones";
 import { cx, fcfa } from "@/lib/format";
 import type { MealSlot, Recipe } from "@/lib/types";
 
-const SLOTLABEL: Record<MealSlot, string> = { lunch: "midi", dinner: "ce soir" };
+const SLOTLABEL: Record<MealSlot, string> = {
+  breakfast: "ce matin",
+  lunch: "midi",
+  dinner: "ce soir",
+};
 
 type Props = {
   slot: MealSlot;
+  // Titre du panneau quand il ne s'agit pas de changer le repas
+  titre?: string;
   currentId: string;
   recipes: Recipe[];
   onChoose: (recipeId: string) => void;
   onClose: () => void;
 };
 
-export function ChoixRecette({ slot, currentId, recipes, onChoose, onClose }: Props) {
+export function ChoixRecette({ slot, titre, currentId, recipes, onChoose, onClose }: Props) {
   const [choisi, setChoisi] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -39,7 +45,7 @@ export function ChoixRecette({ slot, currentId, recipes, onChoose, onClose }: Pr
       >
         <div className="flex items-center justify-between">
           <h2 className="font-display text-xl font-semibold">
-            Changer le repas de {SLOTLABEL[slot]}
+            {titre ?? `Changer le repas de ${SLOTLABEL[slot]}`}
           </h2>
           <button
             type="button"

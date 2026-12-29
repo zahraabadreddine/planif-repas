@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { messageErreur } from "@/lib/admin/erreur";
 import { PlusIcon, UserIcon, CheckIcon, CloseIcon } from "@/components/icones";
 
 type Chauffeur = {
@@ -52,8 +53,7 @@ export function GestionChauffeurs({ chauffeurs }: { chauffeurs: Chauffeur[] }) {
         }),
       });
       if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        setErreurForm(data?.error?.message ?? "Impossible de créer le chauffeur.");
+        setErreurForm(await messageErreur(res));
         return;
       }
       setShowForm(false);

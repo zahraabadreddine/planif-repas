@@ -153,7 +153,7 @@ export default async function CataloguePage({
         choix={[
           { libelle: "Tout", href: lien(filtres, { temps: undefined }), actif: !filtres.temps },
           ...TEMPS.map((t) => ({
-            libelle: t < 60 ? `≤ ${t} min` : `≤ ${t / 60} h${t % 60 ? ` ${t % 60}` : ""}`,
+            libelle: t < 60 ? `≤ ${t} min` : `≤ ${Math.floor(t / 60)} h${t % 60 ? ` ${t % 60}` : ""}`,
             href: lien(filtres, { temps: String(t) }),
             actif: filtres.temps === t,
           })),

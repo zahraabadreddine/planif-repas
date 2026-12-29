@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
-import { fcfa, cx } from "@/lib/format";
+import { fcfa, cx, mapsLink } from "@/lib/format";
 import { TruckIcon, PackageIcon, CheckIcon, MapIcon } from "@/components/icones";
 import dynamic from "next/dynamic";
 
@@ -31,6 +31,8 @@ type Commande = {
   paymentMethod: string;
   createdAt: string;
   household: string;
+  // Où livrer ; null pour une ancienne commande sans adresse
+  adresseClient: string | null;
   point: Point;
   items: Item[];
 };
@@ -271,6 +273,9 @@ function CommandeChauffeur({
             <MapIcon size={12} />
             {c.point.name} · {c.point.commune}
           </p>
+          <p className="mt-1 text-sm font-bold text-foret">
+            Livrer à : {c.adresseClient ?? "adresse non précisée"}
+          </p>
           <p className="text-[11px] text-cacao">{formatDate(c.createdAt)}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
@@ -294,8 +299,20 @@ function CommandeChauffeur({
         </div>
       </button>
 
+      {c.adresseClient && (
+        <a
+          href={mapsLink(`${c.adresseClient}, Abidjan`)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-[10px_14px_12px_8px] border-2 border-canard/30 bg-lagon/20 px-4 text-sm font-bold text-canard"
+        >
+          <MapIcon size={16} /> Ouvrir l&apos;adresse du client
+        </a>
+      )}
+
       {ouvert && (
         <div className="mt-3 border-t border-sable pt-3">
+          <h4 className="text-xs font-bold text-puce">Point de retrait</h4>
           <p className="text-xs text-canard">{c.point.address}</p>
           {c.point.phone && <p className="mt-0.5 text-xs font-bold text-foret">Tél : {c.point.phone}</p>}
 
@@ -353,7 +370,7 @@ function CommandeChauffeur({
                 className="flex w-full items-center justify-center gap-2 rounded-[10px_14px_12px_8px] border-2 border-canard/30 bg-lagon/20 px-4 py-2.5 font-display text-sm font-bold text-canard transition-colors"
               >
                 <MapIcon size={16} />
-                {voirCarte ? "Masquer la carte" : "Voir l'itinéraire"}
+                {voirCarte ? "Masquer la carte" : "Itinéraire vers le point de retrait"}
               </button>
               {erreurGps && (
                 <p className="mt-1 text-center text-xs text-sirop">
