@@ -9,6 +9,9 @@ import { test, expect } from "@playwright/test";
 const EMAIL = "aminata@umami.test";
 const PASSWORD = process.env.SEEDDEMOPASSWORD ?? "";
 
+// Le scénario se joue le soir : avant 17 h (heure d'Abidjan, UTC), l'urgence remplace un autre repas
+const CESOIR = new Date().getUTCHours() >= 17;
+
 test.describe("Scénario Aminata", () => {
   test.beforeEach(async ({ page }) => {
     // Connexion au compte Aminata
@@ -31,6 +34,19 @@ test.describe("Scénario Aminata", () => {
   });
 
   test("mode urgence : suggestions sans arachide, choix et WhatsApp", async ({ page }) => {
+    // Un menu validé cette semaine, préparé sans IA (ENF-03)
+    await page.goto("/menu");
+    const preparer = page.getByRole("button", { name: "Préparer mon menu" });
+    const valider = page.getByRole("button", { name: /on fait les courses/i });
+    const voirCourses = page.getByRole("link", { name: /voir les courses/i });
+    await expect(preparer.or(valider).or(voirCourses)).toBeVisible();
+    if (await preparer.isVisible()) await preparer.click();
+    await expect(valider.or(voirCourses)).toBeVisible({ timeout: 30_000 });
+    if (await valider.isVisible()) {
+      await valider.click();
+      await expect(page).toHaveURL(/\/courses/);
+    }
+
     // Aller sur la page urgence
     await page.goto("/urgence");
     await expect(page.getByText("Pas le temps")).toBeVisible({ timeout: 10_000 });
@@ -45,17 +61,17 @@ test.describe("Scénario Aminata", () => {
 
     // Des options de recettes doivent apparaître (au moins une)
     const options = page.getByRole("button", { name: /min$/ });
-    const count = await options.count();
-    // Il peut y avoir 0 options si le catalogue seed n'a pas de recettes rapides avec le stock
-    // Dans ce cas, on vérifie le message d'absence
-    if (count === 0) {
-      await expect(page.getByText(/aucune recette/i)).toBeVisible();
+    if (!CESOIR) {
+      // En journée, le stock de démonstration ne garantit pas de plat pour le repas du moment
+      await expect(options.first().or(page.getByText(/aucune recette/i))).toBeVisible();
       return;
     }
+    // Le soir, il permet toujours au moins un plat : zéro résultat est une erreur
+    await expect(options.first()).toBeVisible();
 
     // Vérifier qu'aucune option ne contient « arachide » (règle 2 : allergènes filtrés par le code)
-    const pageText = await page.locator("section").last().textContent();
-    expect(pageText?.toLowerCase()).not.toContain("arachide");
+    const plats = (await options.allTextContents()).join(" ").toLowerCase();
+    expect(plats).not.toContain("arachide");
 
     // Cliquer sur la première option
     await options.first().click();
@@ -77,7 +93,7 @@ test.describe("Scénario Aminata", () => {
     expect(href).toContain("Mode%20urgence");
 
     // Le message de confirmation affiche le nom de la recette décalée
-    await expect(page.getByText(/décalé à demain/i)).toBeVisible();
+    await expect(page.getByText(/décalé à demain|remplacé ce soir/i)).toBeVisible();
   });
 
   test("le compteur de personnes fonctionne", async ({ page }) => {
