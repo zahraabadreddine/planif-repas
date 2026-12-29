@@ -4,13 +4,9 @@ import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/titre-page";
 import { HandNote } from "@/components/main-levee";
 import { WalletIcon, TruckIcon, CartIcon, ChartIcon } from "@/components/icones";
+import { estDepense, totauxDepenses, type AchatEstime } from "@/lib/depenses/calcul";
 import { fcfa, cx } from "@/lib/format";
 
-type Achat = {
-  date: string;
-  ingredient: string;
-  categorie: string | null;
-};
 type Commande = {
   date: string;
   total: number;
@@ -26,11 +22,20 @@ type Budget = {
 
 type Props = {
   donnees: {
-    achats: Achat[];
+    achats: AchatEstime[];
     commandes: Commande[];
     budgets: Budget[];
     debutMois: string;
   };
+};
+
+const STATUTS: Record<string, string> = {
+  pending: "En attente",
+  confirmed: "Confirmé",
+  delivering: "En route",
+  delivered: "Livré",
+  received: "Reçu",
+  cancelled: "Annulé, non compté",
 };
 
 type Periode = "mois" | "precedent";
@@ -38,11 +43,13 @@ type Periode = "mois" | "precedent";
 function StatCard({
   label,
   value,
+  detail,
   icon,
   accent = "bg-palme/10 text-palme",
 }: {
   label: string;
   value: string;
+  detail?: string;
   icon: React.ReactNode;
   accent?: string;
 }) {
@@ -54,6 +61,7 @@ function StatCard({
       <div className="min-w-0">
         <p className="text-xs font-bold text-cacao">{label}</p>
         <p className="font-display text-lg font-bold text-foret">{value}</p>
+        {detail && <p className="text-xs text-cacao">{detail}</p>}
       </div>
     </div>
   );
@@ -118,10 +126,10 @@ export function DashboardClient({ donnees }: Props) {
     [donnees.budgets, debut, periode],
   );
 
-  const nbAchats = achatsFiltres.length;
-  const totalDelivery = commandesFiltrees.reduce((s, c) => s + c.total, 0);
-  const totalLivraison = commandesFiltrees.reduce((s, c) => s + c.livraison, 0);
-  const totalGeneral = totalDelivery;
+  const totaux = useMemo(
+    () => totauxDepenses(achatsFiltres, commandesFiltrees),
+    [achatsFiltres, commandesFiltrees],
+  );
   const budgetMoyen =
     budgetsFiltres.length > 0
       ? budgetsFiltres.reduce((s, b) => s + b.budget, 0) / budgetsFiltres.length
@@ -129,7 +137,7 @@ export function DashboardClient({ donnees }: Props) {
 
   const parCategorie = useMemo(() => {
     const map: Record<string, number> = {};
-    for (const c of commandesFiltrees) {
+    for (const c of commandesFiltrees.filter(estDepense)) {
       map[c.type === "delivery" ? "Livraison" : "Retrait"] =
         (map[c.type === "delivery" ? "Livraison" : "Retrait"] ?? 0) + c.total;
     }
@@ -178,7 +186,7 @@ export function DashboardClient({ donnees }: Props) {
       <div className="mt-5 grid grid-cols-2 gap-3 px-5">
         <StatCard
           label="Total dépenses"
-          value={fcfa(totalGeneral)}
+          value={`${totaux.achatsFcfa > 0 ? "≈ " : ""}${fcfa(totaux.totalFcfa)}`}
           icon={<WalletIcon size={20} />}
           accent="bg-mangue/20 text-sirop"
         />
@@ -190,22 +198,30 @@ export function DashboardClient({ donnees }: Props) {
         />
         <StatCard
           label="Achats marché"
-          value={`${nbAchats} achat${nbAchats > 1 ? "s" : ""}`}
+          value={`${totaux.achatsFcfa > 0 ? "≈ " : ""}${fcfa(totaux.achatsFcfa)}`}
+          detail={`${totaux.nbAchats} achat${totaux.nbAchats > 1 ? "s" : ""}`}
           icon={<CartIcon size={20} />}
           accent="bg-lagon/20 text-canard"
         />
         <StatCard
           label="Delivery"
-          value={fcfa(totalDelivery)}
+          value={fcfa(totaux.deliveryFcfa)}
           icon={<TruckIcon size={20} />}
           accent="bg-sirop/15 text-carmin"
         />
       </div>
 
-      {totalLivraison > 0 && (
+      {totaux.nbAchats > 0 && (
+        <p className="mt-3 px-5 text-xs font-bold text-cacao">
+          Achats au marché estimés avec les prix relevés, pas avec le prix payé.
+          {totaux.achatsSansPrix > 0 && ` Sans prix connu, non comptés : ${totaux.achatsSansPrix}.`}
+        </p>
+      )}
+
+      {totaux.fraisLivraisonFcfa > 0 && (
         <div className="mt-2 px-5">
           <HandNote tilt={-3} className="text-sm text-cacao">
-            Dont {fcfa(totalLivraison)} de frais de livraison
+            Dont {fcfa(totaux.fraisLivraisonFcfa)} de frais de livraison
           </HandNote>
         </div>
       )}
@@ -249,20 +265,17 @@ export function DashboardClient({ donnees }: Props) {
                   </p>
                   <p className="text-xs text-cacao">
                     {c.type === "delivery" ? "Livraison" : "Retrait"} ·{" "}
-                    {c.statut === "delivered"
-                      ? "Livré"
-                      : c.statut === "pending"
-                        ? "En attente"
-                        : c.statut === "confirmed"
-                          ? "Confirmé"
-                          : c.statut === "delivering"
-                            ? "En route"
-                            : c.statut === "cancelled"
-                              ? "Annulé"
-                              : c.statut}
+                    {STATUTS[c.statut] ?? c.statut}
                   </p>
                 </div>
-                <span className="font-display text-sm font-bold text-puce">{fcfa(c.total)}</span>
+                <span
+                  className={cx(
+                    "font-display text-sm font-bold text-puce",
+                    !estDepense(c) && "line-through opacity-60",
+                  )}
+                >
+                  {fcfa(c.total)}
+                </span>
               </div>
             ))}
           </div>
@@ -270,7 +283,7 @@ export function DashboardClient({ donnees }: Props) {
       )}
 
       {/* État vide */}
-      {totalGeneral === 0 && commandesFiltrees.length === 0 && (
+      {totaux.nbAchats === 0 && commandesFiltrees.length === 0 && (
         <div className="mt-10 px-5 text-center">
           <p className="font-hand text-xl text-puce">
             Pas encore de dépenses ce mois-ci !

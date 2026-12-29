@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { sessionDeLaPage } from "../foyer/commun";
 import { DashboardClient } from "./dashboard-client";
+import { VILLE } from "@/lib/catalogue/recettes";
 import { prisma } from "@/lib/db";
+import { estimerAchat } from "@/lib/depenses/calcul";
 
 export default async function DashboardPage() {
   const session = await sessionDeLaPage();
@@ -14,15 +16,24 @@ export default async function DashboardPage() {
   const achats = await prisma.stockMovement.findMany({
     where: {
       stockItem: { householdId: session.householdId },
-      type: "purchase",
       createdAt: { gte: debutMoisPrec },
+      OR: [
+        // Un achat déclaré à la main, ou un article coché. Les produits livrés sont déjà
+        // comptés avec leur commande Delivery.
+        { type: "purchase", reference: null },
+        { type: "purchase", reference: { startsWith: "liste:" } },
+        // Un article décoché annule son achat
+        { type: "correction", reference: { startsWith: "liste:" } },
+      ],
     },
     select: {
       createdAt: true,
-      quantity: true,
+      grams: true,
       stockItem: {
         select: {
-          ingredient: { select: { name: true, category: true } },
+          ingredient: {
+            select: { prices: { where: { city: VILLE }, include: { unit: true } } },
+          },
         },
       },
     },
@@ -57,11 +68,22 @@ export default async function DashboardPage() {
   });
 
   const donnees = {
-    achats: achats.map((a) => ({
-      date: a.createdAt.toISOString(),
-      ingredient: a.stockItem.ingredient.name,
-      categorie: a.stockItem.ingredient.category,
-    })),
+    achats: achats.map((a) =>
+      estimerAchat(
+        {
+          grams: a.grams,
+          createdAt: a.createdAt,
+          releves: a.stockItem.ingredient.prices.map((prix) => ({
+            priceFcfa: prix.priceFcfa,
+            grams: prix.unit.gramsEquivalent,
+            source: prix.source,
+            observedAt: prix.observedAt,
+            placeType: prix.placeType,
+          })),
+        },
+        maintenant,
+      ),
+    ),
     commandes: commandesDelivery.map((c) => ({
       date: c.createdAt.toISOString(),
       total: c.totalFcfa,
